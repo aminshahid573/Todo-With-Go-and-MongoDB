@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Go API Playground</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f7f9fc;
+      margin: 0;
+      padding: 20px;
+    }
+    h2 {
+      margin-top: 40px;
+      color: #333;
+    }
+    .route {
+      background: #fff;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-left: 5px solid #4f46e5;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+    textarea {
+  width: 100%;
+  min-height: 100px;
+  font-family: 'Fira Code', monospace;
+  font-size: 14px;
+  background-color: #f0f0f0;
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  resize: vertical;
+  color: #333;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+    button {
+      background: #4f46e5;
+      color: white;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #3730a3;
+    }
+    pre {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 15px;
+      border-radius: 6px;
+      overflow: auto;
+    }
+    .collapsible {
+      background: #e0e7ff;
+      cursor: pointer;
+      padding: 10px;
+      margin-top: 10px;
+      border: none;
+      text-align: left;
+      outline: none;
+      font-weight: bold;
+      border-radius: 6px;
+    }
+    .content {
+      padding: 10px 0;
+      display: none;
+    }
+  </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" />
+</head>
+<body>
+  <h1>Go API Playground</h1>
+
+  <div class="route">
+    <h2>POST /api/auth/login</h2>
+    <textarea id="login-json">{ "email": "test@example.com", "password": "123456" }</textarea>
+
+    <button class="collapsible">Authorization Header</button>
+    <div class="content">
+      <input type="text" id="login-auth" placeholder="Bearer <token>" style="width: 100%; padding: 8px;" />
+    </div>
+
+    <button onclick="sendRequest('POST', '/api/auth/login', 'login')">Send</button>
+    <pre><code class="language-json" id="login-result">Waiting for response...</code></pre>
+  </div>
+
+  <div class="route">
+    <h2>GET /api/auth/logout</h2>
+
+    <button class="collapsible">Authorization Header</button>
+    <div class="content">
+      <input type="text" id="logout-auth" placeholder="Bearer <token>" style="width: 100%; padding: 8px;" />
+    </div>
+
+    <button onclick="sendRequest('GET', '/api/auth/logout', 'logout')">Send</button>
+    <pre><code class="language-json" id="logout-result">Waiting for response...</code></pre>
+  </div>
+
+  <!-- Add inside <body> just below the existing routes -->
+<div class="route">
+  <h2>POST /api/auth/register</h2>
+  <textarea id="register-json" spellcheck="false">{ "email": "new@example.com", "password": "123456" }</textarea>
+
+  <button class="collapsible">Authorization Header</button>
+  <div class="content">
+    <input type="text" id="register-auth" placeholder="Bearer <token>" style="width: 100%; padding: 8px;" />
+  </div>
+
+  <button onclick="sendRequest('POST', '/api/auth/register', 'register')">Send</button>
+  <pre><code class="language-json" id="register-result">Waiting for response...</code></pre>
+</div>
+
+<div class="route">
+  <h2>GET /api/auth/refresh-token</h2>
+  <textarea id="refresh-token-json" spellcheck="false">{ "refreshToken": "token" }</textarea>
+
+
+  <button class="collapsible">Authorization Header</button>
+  <div class="content">
+    <input type="text" id="refresh-token-auth" placeholder="Bearer <token>" style="width: 100%; padding: 8px;" />
+  </div>
+
+  <button onclick="sendRequest('GET', '/api/auth/refresh-token', 'refresh-token')">Send</button>
+  <pre><code class="language-json" id="refresh-token-result">Waiting for response...</code></pre>
+</div>
+
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script>
+    // Auto-format JSON when editing
+    document.querySelectorAll("textarea").forEach(area => {
+      area.addEventListener("blur", () => {
+        try {
+          const formatted = JSON.stringify(JSON.parse(area.value), null, 2);
+          area.value = formatted;
+        } catch {}
+      });
+    });
+
+    // Collapsible auth headers
+    document.querySelectorAll(".collapsible").forEach(button => {
+      button.addEventListener("click", function () {
+        this.classList.toggle("active");
+        const content = this.nextElementSibling;
+        content.style.display = content.style.display === "block" ? "none" : "block";
+      });
+    });
+
+    // Send API request
+    async function sendRequest(method, route, idPrefix) {
+      const url = `https://localhost:8080${route}`;
+      const bodyInput = document.getElementById(`${idPrefix}-json`);
+      const auth = document.getElementById(`${idPrefix}-auth`).value.trim();
+      const result = document.getElementById(`${idPrefix}-result`);
+
+      let headers = {
+        "Content-Type": "application/json"
+      };
+      if (auth) headers["Authorization"] = auth;
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers,
+          body: method === "GET" ? null : bodyInput.value,
+          credentials: "include"
+        });
+
+        const data = await res.json();
+        result.textContent = JSON.stringify(data, null, 2);
+        Prism.highlightElement(result);
+      } catch (err) {
+        result.textContent = `Error: ${err.message}`;
+      }
+    }
+  </script>
+</body>
+</html>

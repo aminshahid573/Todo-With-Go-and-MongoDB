@@ -1,0 +1,31 @@
+# Ignore local certificate files
+cert.pem
+key.pem
+
+# Ignore specific folders
+rote/
+config/
+
+# Ignore OS-specific files
+.DS_Store
+Thumbs.db
+
+# Ignore Go build artifacts
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Ignore editor/editor plugin files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Ignore dependency directories
+vendor/
+
+
+/notes.md
