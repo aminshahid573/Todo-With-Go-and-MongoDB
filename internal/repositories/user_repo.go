@@ -35,3 +35,9 @@ func (ur *userRepository) FindByID(ctx context.Context, userId bson.ObjectID) (*
 
 	return &user, nil
 }
+
+func (ur *userRepository) UpdateByID(ctx context.Context, id bson.ObjectID, update bson.M) error {
+	_, err := ur.collection.UpdateByID(ctx, id, update)
+
+	return err
+}

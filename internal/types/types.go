@@ -5,7 +5,7 @@ import "time"
 type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8"`
-	Name     string `json:"name" validate:"required,min=3"`
+	Name     string `json:"name" validate:"required,min=3,max=50"`
 }
 
 type LoginRequest struct {
@@ -32,4 +32,13 @@ type UserResponse struct {
 type TokenResponse struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"-"`
+}
+
+//Auth handler req/res
+type ChangeNameRequest struct {
+	NewName string `json:"new_name" validate:"required,min=3,max=50"`
+}
+
+type GetUserRequest struct {
+	ID string `json:"id"`
 }

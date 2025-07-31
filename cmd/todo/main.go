@@ -44,8 +44,12 @@ func main() {
 		}
 	}()
 
+	// -----repositories begins--------
 	authRepo := repositories.NewAuthRepository(db)
 	tokenRepo := repositories.NewMongoTokenRepository(db)
+	userRepo := repositories.NewUserRepository(db)
+
+	//-----repositories end--------------
 
 	// Initialize indexes
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -56,6 +60,7 @@ func main() {
 		os.Exit(1)
 	}
 
+	//---------services begins---------
 	authService, err := services.NewAuthService(
 		authRepo,
 		tokenRepo,
@@ -70,7 +75,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	userService := services.NewUserService(userRepo)
+
+	//--------services end-------------
+
+	//-------handlers begins----------
 	authHandler := handlers.NewAuthHandler(authService)
+	userHandler := handlers.NewUserService(userService)
+
+	//---------handlers end-----------
 
 	authMiddleware := middlewares.Auth(cfg.JWTSecret)
 
@@ -82,6 +95,10 @@ func main() {
 	protected := http.NewServeMux()
 	protected.HandleFunc("/api/auth/logout", authHandler.LogOutHandler)
 	protected.HandleFunc("/api/auth/refresh-token", authHandler.RefreshTokenHandler)
+
+	//user routes
+	protected.HandleFunc("/api/auth/me", userHandler.GetCurrentUserHandler)
+	protected.HandleFunc("/api/auth/me/change-name", userHandler.ChangeNameHandler)
 
 	mux.Handle("/api/auth/", authMiddleware(protected))
 	server := &http.Server{

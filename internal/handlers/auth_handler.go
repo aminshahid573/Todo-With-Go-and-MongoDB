@@ -37,10 +37,12 @@ func (ah *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	err = validate.Struct(req)
 
 	if err != nil {
-		// Validation failed, handle the error
-		errors := err.(validator.ValidationErrors)
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "Validation Error", err.Error())
-		slog.Error("validation error", "error=", errors)
+		if validationErrors, ok := err.(validator.ValidationErrors); ok {
+			utils.WriteValidationError(w, validationErrors)
+			slog.Error("validation error", "error", validationErrors)
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request", "")
 		return
 	}
 
@@ -67,12 +69,15 @@ func (ah *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	err = validate.Struct(req)
 
 	if err != nil {
-		// Validation failed, handle the error
-		errors := err.(validator.ValidationErrors)
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "Validation Error", err.Error())
-		slog.Error("validation error", "error=", errors)
+		if validationErrors, ok := err.(validator.ValidationErrors); ok {
+			utils.WriteValidationError(w, validationErrors)
+			slog.Error("validation error", "error", validationErrors)
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request", "")
 		return
 	}
+
 	logedInUser, err := ah.authService.Login(r.Context(), req)
 	if err != nil {
 		utils.WriteErrorResponse(w, http.StatusUnauthorized, "Failed to login user", err.Error())
