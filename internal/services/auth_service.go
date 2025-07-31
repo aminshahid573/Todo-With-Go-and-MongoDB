@@ -67,6 +67,7 @@ func (as *AuthService) Register(ctx context.Context, req types.RegisterRequest) 
 		Password: hashedPass,
 		Name:     req.Name,
 		IsActive: true,
+		Role:     "user",
 	}
 
 	err = as.authRepo.Create(ctx, user)
@@ -82,6 +83,7 @@ func (as *AuthService) Register(ctx context.Context, req types.RegisterRequest) 
 		CreatedAt:   user.CreatedAt,
 		UpdatedAt:   user.UpdatedAt,
 		LastLoginAt: user.LastLoginAt,
+		Role:        user.Role,
 	}, nil
 
 }
@@ -131,6 +133,7 @@ func (as *AuthService) Login(ctx context.Context, req types.LoginRequest) (*type
 			Email:       existingUser.Email,
 			Name:        existingUser.Name,
 			IsActive:    existingUser.IsActive,
+			Role:        existingUser.Role,
 			LastLoginAt: existingUser.LastLoginAt,
 			CreatedAt:   existingUser.CreatedAt,
 			UpdatedAt:   existingUser.UpdatedAt,

@@ -366,6 +366,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
   <script>
     // --- GLOBAL STATE & CONFIG ---
     const state = {
@@ -396,10 +398,7 @@
   "email": "test@example.com",
   "password": "123456"
 }`,
-        // UPDATED: Now uses dot notation to find the nested token
-        saveToken: {
-            from: 'data.access_token' 
-        }
+        saveToken: { from: 'data.access_token' }
       },
       {
         method: 'GET',
@@ -408,40 +407,62 @@
         requiresAuth: true
       },
       {
+        method: 'PATCH',
+        path: '/api/auth/me/change-name',
+        id: 'change-name',
+        requiresAuth: true,
+        body: `{
+  "new_name": "My New Awesome Name"
+}`
+      },
+      {
+        method: 'PATCH',
+        path: '/api/auth/me/change-password',
+        id: 'change-password',
+        requiresAuth: true,
+        body: `{
+  "old_password": "your_current_password",
+  "new_password": "your_strong_new_password"
+}`
+      },
+      {
         method: 'GET',
         path: '/api/auth/logout',
         id: 'logout',
         requiresAuth: true
       },
       {
-        method: 'GET', // Note: Refreshing a token is often a POST, but we'll stick to your spec
+        method: 'GET',
         path: '/api/auth/refresh-token',
         id: 'refresh-token',
         requiresAuth: true,
-        // UPDATED: Assumes the refresh endpoint has a similar response structure
         saveToken: { from: 'data.access_token' }
       },
+      
      
       {
+        method: 'GET',
+        path: '/api/auth/{id}', // Dynamic path parameter
+        id: 'get-user-by-id',
+        requiresAuth: true
+      },
+      {
     method: 'PATCH',
-    path: '/api/auth/me/change-name',
-    id: 'change-name',
-    requiresAuth: true, // Will automatically use the Bearer token
-    body: `{
-  "new_name": "My New Awesome Name"
-}`
+    path: '/api/auth/{id}/activate',
+    id: 'activate-user',
+    requiresAuth: true // No 'body' property means no body will be sent
   },
+  {
+    method: 'PATCH',
+    path: '/api/auth/{id}/deactivate',
+    id: 'deactivate-user',
+    requiresAuth: true // No 'body' property means no body will be sent
+  },
+
     ];
 
     // --- CORE LOGIC ---
 
-    /**
-     * NEW HELPER FUNCTION
-     * Safely gets a nested property from an object using a dot-notation string.
-     * @param {object} obj - The object to search.
-     * @param {string} path - The path to the property (e.g., 'data.user.id').
-     * @returns The value or undefined if not found.
-     */
     function getValueFromPath(obj, path) {
       return path.split('.').reduce((acc, part) => acc && acc[part], obj);
     }
@@ -462,6 +483,7 @@
         if (!route) return;
 
         const sendButton = document.querySelector(`button[data-id="${id}"]`);
+        // ... (rest of the variable declarations are the same)
         const bodyInput = document.getElementById(`${id}-body`);
         const statusEl = document.getElementById(`${id}-status`);
         const timeEl = document.getElementById(`${id}-time`);
@@ -470,6 +492,7 @@
         
         sendButton.disabled = true;
         sendButton.textContent = 'Sending...';
+        // ... (rest of the UI reset is the same)
         statusEl.textContent = '...';
         statusEl.className = 'status status-info';
         timeEl.textContent = '...';
@@ -477,7 +500,26 @@
         responseBodyEl.textContent = 'Loading...';
         Prism.highlightAll();
 
-        const url = `${config.apiBaseUrl.value}${route.path}`;
+        // --- NEW LOGIC: Construct URL with path parameters ---
+        let finalPath = route.path;
+        const paramRegex = /\{([^{}]+)\}/g;
+        let match;
+        while ((match = paramRegex.exec(route.path)) !== null) {
+            const paramName = match[1]; // e.g., 'id'
+            const paramInput = document.getElementById(`${id}-param-${paramName}`);
+            if (paramInput && paramInput.value) {
+                finalPath = finalPath.replace(match[0], encodeURIComponent(paramInput.value));
+            } else {
+                statusEl.textContent = `Missing param: ${paramName}`;
+                statusEl.className = 'status status-error';
+                sendButton.disabled = false;
+                sendButton.textContent = 'Send Request';
+                return;
+            }
+        }
+        const url = `${config.apiBaseUrl.value}${finalPath}`;
+        // --- END OF NEW URL LOGIC ---
+
         const headers = { 'Content-Type': 'application/json' };
         if (route.requiresAuth && state.authToken) {
             headers['Authorization'] = `Bearer ${state.authToken}`;
@@ -489,9 +531,8 @@
             credentials: 'include'
         };
 
-        if (route.method !== 'GET' && route.body) {
+        if (route.body) { // Check if body is defined for any method
             try {
-              // Validate JSON before sending
               JSON.parse(bodyInput.value);
               requestOptions.body = bodyInput.value;
             } catch(e) {
@@ -524,7 +565,6 @@
             const data = await response.json();
             responseBodyEl.textContent = JSON.stringify(data, null, 2);
             
-            // --- MODIFIED TOKEN EXTRACTION LOGIC ---
             if (route.saveToken) {
                 const token = getValueFromPath(data, route.saveToken.from);
                 if (token) {
@@ -546,7 +586,22 @@
     }
     
     function createRouteElement(route) {
-        const hasBody = route.body; // Show textarea if body is defined, regardless of method
+        // --- NEW LOGIC: Generate inputs for path parameters ---
+        let paramInputsHtml = '';
+        const paramRegex = /\{([^{}]+)\}/g;
+        let match;
+        while ((match = paramRegex.exec(route.path)) !== null) {
+            const paramName = match[1];
+            paramInputsHtml += `
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label for="${route.id}-param-${paramName}">Path Parameter: <strong>${paramName}</strong></label>
+                    <input type="text" id="${route.id}-param-${paramName}" placeholder="Enter value for ${paramName}...">
+                </div>
+            `;
+        }
+        // --- END OF NEW PARAMETER LOGIC ---
+
+        const hasBody = route.body;
         return `
             <div class="route" id="route-${route.id}">
                 <div class="route-header">
@@ -554,8 +609,9 @@
                     <span class="route-path">${route.path}</span>
                 </div>
                 <div class="route-body">
+                    ${paramInputsHtml}
                     ${hasBody ? `
-                        <div>
+                        <div class="form-group">
                             <label for="${route.id}-body">Request Body</label>
                             <textarea id="${route.id}-body" spellcheck="false">${route.body.trim()}</textarea>
                         </div>
@@ -582,6 +638,7 @@
         `;
     }
 
+    // --- (The initialize function remains the same) ---
     function initialize() {
         const container = document.getElementById('routes-container');
         container.innerHTML = routeDefinitions.map(createRouteElement).join('');

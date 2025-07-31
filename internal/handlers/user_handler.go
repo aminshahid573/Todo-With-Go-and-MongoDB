@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
 	"github.com/aminshahid573/todo-with-mongo/internal/types"
@@ -63,5 +64,90 @@ func (uh *UserHandler) ChangeNameHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	utils.WriteSuccessResponse(w, http.StatusOK, nil, "Name updated successfully")
+
+}
+
+func (uh *UserHandler) ChangePasswordHandler(w http.ResponseWriter, r *http.Request) {
+	var req types.ChangePasswordRequest
+
+	err := json.NewDecoder(r.Body).Decode(&req)
+
+	if err != nil {
+		slog.Error("Invalid json", "error", err.Error())
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "invalid json", err.Error())
+		return
+	}
+
+	validate := validator.New()
+	err = validate.Struct(req)
+
+	if err != nil {
+		if validationErrors, ok := err.(validator.ValidationErrors); ok {
+			utils.WriteValidationError(w, validationErrors)
+			slog.Error("validation error", "error", validationErrors)
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request", "")
+		return
+	}
+
+	if err = uh.userService.ChangePassword(r.Context(), &req); err != nil {
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "failed to change password", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "Password updated successfully")
+
+}
+
+func (uh *UserHandler) GetUserByIdHandler(w http.ResponseWriter, r *http.Request) {
+	userId := r.PathValue("id")
+
+	user, err := uh.userService.GetUserById(r.Context(), userId)
+
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "failed to get user", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, user, "user fetched successfully")
+
+}
+
+func (uh *UserHandler) ActivateUserHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	err := uh.userService.ActivateUser(r.Context(), id)
+
+	if err != nil {
+
+		if strings.Contains(err.Error(), "Required role admin") {
+			utils.WriteErrorResponse(w, http.StatusForbidden, "failed to get user", err.Error())
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "failed to get user", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "user activated successfully")
+
+}
+
+func (uh *UserHandler) DeactivateUserHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	err := uh.userService.DeactivateUser(r.Context(), id)
+
+	if err != nil {
+
+		if strings.Contains(err.Error(), "Required role admin") {
+			utils.WriteErrorResponse(w, http.StatusForbidden, "failed to get user", err.Error())
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "failed to get user", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "user deactivated successfully")
 
 }

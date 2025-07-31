@@ -24,6 +24,7 @@ type UserResponse struct {
 	Email       string     `json:"email"`
 	Name        string     `json:"name"`
 	IsActive    bool       `json:"is_active"`
+	Role        string     `json:"role"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
@@ -39,6 +40,7 @@ type ChangeNameRequest struct {
 	NewName string `json:"new_name" validate:"required,min=3,max=50"`
 }
 
-type GetUserRequest struct {
-	ID string `json:"id"`
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password" validate:"required,min=8"`
+	NewPassword string `json:"new_password" validate:"required,min=8"`
 }

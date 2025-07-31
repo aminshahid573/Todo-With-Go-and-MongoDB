@@ -99,6 +99,12 @@ func main() {
 	//user routes
 	protected.HandleFunc("/api/auth/me", userHandler.GetCurrentUserHandler)
 	protected.HandleFunc("/api/auth/me/change-name", userHandler.ChangeNameHandler)
+	protected.HandleFunc("/api/auth/me/change-password", userHandler.ChangePasswordHandler)
+	protected.HandleFunc("/api/auth/{id}", userHandler.GetUserByIdHandler)
+
+	//admin routes
+	protected.HandleFunc("/api/auth/{id}/activate", userHandler.ActivateUserHandler)
+	protected.HandleFunc("/api/auth/{id}/deactivate", userHandler.DeactivateUserHandler)
 
 	mux.Handle("/api/auth/", authMiddleware(protected))
 	server := &http.Server{
