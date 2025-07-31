@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -56,8 +55,6 @@ func New(cfg *Config) (*MongoDB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to ping mongoDB :%w", err)
 	}
-
-	slog.Info("Successfully connected to MongoDb", "database", cfg.Name)
 
 	return &MongoDB{
 		Client:   client,

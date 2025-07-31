@@ -109,6 +109,7 @@ func main() {
 			slog.Error("Failed to Start Server", "error", err)
 			os.Exit(1)
 		}
+		slog.Info("Server started successfully with HTTPS", "address", cfg.HTTPServer.Addr)
 	}()
 
 	<-done
