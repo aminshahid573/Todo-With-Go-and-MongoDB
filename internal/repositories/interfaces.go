@@ -18,6 +18,7 @@ type AuthRepository interface {
 type UserRepository interface {
 	FindByID(ctx context.Context, userId bson.ObjectID) (*models.UserModel, error)
 	UpdateByID(ctx context.Context, id bson.ObjectID, update bson.M) error
+	Delete(ctx context.Context, filter interface{}) error
 }
 
 type TokenRepository interface {

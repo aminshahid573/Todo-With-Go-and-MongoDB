@@ -192,3 +192,40 @@ func (us *UserService) DeactivateUser(ctx context.Context, id string) error {
 
 	return nil
 }
+
+func (us *UserService) DeleteUser(ctx context.Context, id string) error {
+	// Check current user ID from context
+	currentUserIDStr, ok := ctx.Value(middlewares.UserIDKey).(string)
+	if !ok {
+		return fmt.Errorf("invalid logged-in user ID")
+	}
+
+	currentUserID, err := bson.ObjectIDFromHex(currentUserIDStr)
+	if err != nil {
+		return fmt.Errorf("invalid logged-in user ID format")
+	}
+
+	currentUser, err := us.userRepo.FindByID(ctx, currentUserID)
+	if err != nil {
+		return fmt.Errorf("failed to fetch logged-in user: %w", err)
+	}
+
+	if currentUser.Role != "admin" {
+		return fmt.Errorf("operation not allowed: Required role admin")
+	}
+
+	// Parse target user ID to delete
+	targetUserID, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid user ID format")
+	}
+
+	filter := bson.M{"_id": targetUserID}
+
+	err = us.userRepo.Delete(ctx, filter)
+	if err != nil {
+		return err // You already handled "not found" inside the repository
+	}
+
+	return nil
+}

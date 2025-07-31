@@ -14,6 +14,7 @@ import (
 	"github.com/aminshahid573/todo-with-mongo/internal/handlers"
 	"github.com/aminshahid573/todo-with-mongo/internal/middlewares"
 	"github.com/aminshahid573/todo-with-mongo/internal/repositories"
+	"github.com/aminshahid573/todo-with-mongo/internal/router"
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
 )
 
@@ -85,31 +86,13 @@ func main() {
 
 	//---------handlers end-----------
 
-	authMiddleware := middlewares.Auth(cfg.JWTSecret)
+	//router
+	appRouter := router.New(authHandler, userHandler, cfg.JWTSecret)
+	handler := middlewares.EnableCORS(appRouter.SetupRoutes())
 
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("POST /api/auth/register", authHandler.RegisterHandler)
-	mux.HandleFunc("POST /api/auth/login", authHandler.LoginHandler)
-
-	protected := http.NewServeMux()
-	protected.HandleFunc("/api/auth/logout", authHandler.LogOutHandler)
-	protected.HandleFunc("/api/auth/refresh-token", authHandler.RefreshTokenHandler)
-
-	//user routes
-	protected.HandleFunc("/api/auth/me", userHandler.GetCurrentUserHandler)
-	protected.HandleFunc("/api/auth/me/change-name", userHandler.ChangeNameHandler)
-	protected.HandleFunc("/api/auth/me/change-password", userHandler.ChangePasswordHandler)
-	protected.HandleFunc("/api/auth/{id}", userHandler.GetUserByIdHandler)
-
-	//admin routes
-	protected.HandleFunc("/api/auth/{id}/activate", userHandler.ActivateUserHandler)
-	protected.HandleFunc("/api/auth/{id}/deactivate", userHandler.DeactivateUserHandler)
-
-	mux.Handle("/api/auth/", authMiddleware(protected))
 	server := &http.Server{
 		Addr:         cfg.HTTPServer.Addr,
-		Handler:      middlewares.EnableCORS(mux),
+		Handler:      handler,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,

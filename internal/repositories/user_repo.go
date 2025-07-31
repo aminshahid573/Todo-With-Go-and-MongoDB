@@ -41,3 +41,15 @@ func (ur *userRepository) UpdateByID(ctx context.Context, id bson.ObjectID, upda
 
 	return err
 }
+func (ur *userRepository) Delete(ctx context.Context, filter interface{}) error {
+	res, err := ur.collection.DeleteOne(ctx, filter)
+	if err != nil {
+		return err
+	}
+
+	if res.DeletedCount == 0 {
+		return fmt.Errorf("no data found")
+	}
+
+	return nil
+}

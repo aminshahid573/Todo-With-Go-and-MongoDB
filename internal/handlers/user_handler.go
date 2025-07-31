@@ -151,3 +151,22 @@ func (uh *UserHandler) DeactivateUserHandler(w http.ResponseWriter, r *http.Requ
 	utils.WriteSuccessResponse(w, http.StatusOK, nil, "user deactivated successfully")
 
 }
+
+func (uh *UserHandler) DeleteUserHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	err := uh.userService.DeactivateUser(r.Context(), id)
+
+	if err != nil {
+
+		if strings.Contains(err.Error(), "Required role admin") {
+			utils.WriteErrorResponse(w, http.StatusForbidden, "failed to get user", err.Error())
+			return
+		}
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "failed to get user", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "user deleted successfully")
+
+}
