@@ -11,13 +11,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/feather-icons"></script>
     
-    <!-- === CORRECTED CodeMirror v5 LIBRARIES === -->
+    <!-- CodeMirror v5 Libraries -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-dark.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.css">
     
-    <!-- Prism (for response snippets) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-okaidia.min.css" />
-
     <!-- Your Custom Stylesheet -->
     <link rel="stylesheet" href="style.css" />
 </head>
@@ -26,9 +25,14 @@
         <!-- ===== SIDEBAR ===== -->
         <aside class="sidebar">
             <div class="sidebar-header">
-                <h2>API Routes</h2>
+                <h2>API Workbench</h2>
             </div>
-            <nav id="sidebar-nav"></nav>
+            <nav id="sidebar-nav">
+                <!-- API Routes will be injected here -->
+            </nav>
+            <div id="history-nav">
+                <!-- Request History will be injected here -->
+            </div>
             <div class="sidebar-footer">
                 <div class="global-settings">
                     <div class="form-group">
@@ -53,27 +57,27 @@
 
         <!-- ===== MAIN CONTENT ===== -->
         <main class="main-content" id="main-content">
-            <!-- Selected Route will be rendered here -->
             <div class="welcome-screen">
-                <i data-feather="terminal" class="welcome-icon"></i>
+                <i data-feather="box" class="welcome-icon"></i>
                 <h1>Welcome to API Test Bench Pro</h1>
-                <p>Select an endpoint from the sidebar to begin.</p>
+                <p>Select an endpoint or a history item to begin.</p>
             </div>
         </main>
     </div>
 
     <!-- ===== SCRIPT LIBRARIES ===== -->
-    <!-- === CORRECTED CodeMirror v5 LIBRARIES === -->
+    <!-- CodeMirror v5 Core & Addons -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
-
-    <!-- Prism -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/search.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/scroll/annotatescrollbar.min.js"></script>
     
-    <!-- Your Custom Script (No changes needed here) -->
+    <!-- Your Custom Script -->
     <script src="script.js"></script>
 </body>
-</html>
+</html>s
