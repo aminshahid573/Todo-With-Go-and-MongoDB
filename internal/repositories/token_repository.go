@@ -2,107 +2,52 @@ package repositories
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"time"
 
-	"github.com/aminshahid573/todo-with-mongo/internal/database"
-	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"github.com/redis/go-redis/v9"
 )
 
-type mongoTokenRepository struct {
-	collection *mongo.Collection
+type redisTokenRepository struct {
+	client *redis.Client
 }
 
-func NewMongoTokenRepository(db *database.MongoDB) TokenRepository {
-	return &mongoTokenRepository{
-		collection: db.Collection("refresh_tokens"),
+func NewTokenRepository(rdb *redis.Client) TokenRepository {
+	return &redisTokenRepository{
+		client: rdb,
 	}
 }
 
-// hashToken generates a SHA256 hash of the token.
-func hashToken(token string) string {
-	hash := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(hash[:])
-}
+func (r *redisTokenRepository) StoreRefreshToken(ctx context.Context, deviceFingerprint, userID, token string, ttlSeconds int) error {
 
-func (tr *mongoTokenRepository) Store(ctx context.Context, userID bson.ObjectID, refreshToken string, refreshTokenTTL time.Duration) error {
-	hash := hashToken(refreshToken)
-
-	token := &models.TokenModel{
-		UserId:           userID,
-		RefreshTokenHash: hash,
-		ExpiresAt:        time.Now().Add(refreshTokenTTL),
-	}
-	_, err := tr.collection.ReplaceOne(
-		ctx,
-		bson.M{"user_id": userID},
-		token,
-		options.Replace().SetUpsert(true), // Chain method directly
-	)
+	key := fmt.Sprintf("refresh_token:%s:%s", userID, deviceFingerprint)
+	err := r.client.Set(ctx, key, token, time.Duration(ttlSeconds)*time.Second).Err()
 	return err
 }
 
-func (tr *mongoTokenRepository) Delete(ctx context.Context, refreshToken string) error {
-	hash := hashToken(refreshToken)
-	result, err := tr.collection.DeleteOne(ctx, bson.M{"refresh_token_hash": hash})
-	if err != nil {
-		return err
+func (r *redisTokenRepository) GetRefreshToken(ctx context.Context, userID, deviceFingerprint string) (string, error) {
+	key := fmt.Sprintf("refresh_token:%s:%s", userID, deviceFingerprint)
+	return r.client.Get(ctx, key).Result()
+}
+
+func (r *redisTokenRepository) DeleteRefreshToken(ctx context.Context, userID, deviceFingerprint string) error {
+	key := fmt.Sprintf("refresh_token:%s:%s", userID, deviceFingerprint)
+	return r.client.Del(ctx, key).Err()
+}
+
+func (r *redisTokenRepository) DeleteAllRefreshTokensForUser(ctx context.Context, userID string) error {
+	pattern := fmt.Sprintf("refresh_token:%s:*", userID)
+	iter := r.client.Scan(ctx, 0, pattern, 0).Iterator()
+
+	for iter.Next(ctx) {
+		if err := r.client.Del(ctx, iter.Val()).Err(); err != nil {
+			return fmt.Errorf("failed to delete token %s: %w", iter.Val(), err)
+		}
 	}
-	// Check if token actually existed
-	if result.DeletedCount == 0 {
-		return fmt.Errorf("refresh token not found or already deleted")
+
+	if err := iter.Err(); err != nil {
+		return fmt.Errorf("iteration error: %w", err)
 	}
 
 	return nil
-}
-
-func (tr *mongoTokenRepository) GetUserIDByToken(ctx context.Context, refreshToken string) (bson.ObjectID, error) {
-	hash := hashToken(refreshToken)
-
-	var result struct {
-		UserId bson.ObjectID `bson:"user_id"`
-	}
-	err := tr.collection.FindOne(ctx, bson.M{
-		"refresh_token_hash": hash,
-		"expires_at":         bson.M{"$gt": time.Now()},
-	}).Decode(&result)
-
-	if err != nil {
-		if err == mongo.ErrNoDocuments {
-			return bson.ObjectID{}, fmt.Errorf("token not found")
-		}
-		return bson.ObjectID{}, err
-	}
-
-	return result.UserId, nil
-}
-
-func (tr *mongoTokenRepository) EnsureIndexes(ctx context.Context) error {
-	// TTL Index - MongoDB will auto-delete documents when expires_at is reached
-	ttlIndex := mongo.IndexModel{
-		Keys:    bson.D{{Key: "expires_at", Value: 1}},
-		Options: options.Index().SetExpireAfterSeconds(0), // 0 means use the field value
-	}
-
-	// Other useful indexes
-	userIndex := mongo.IndexModel{
-		Keys: bson.D{{Key: "user_id", Value: 1}},
-	}
-
-	hashIndex := mongo.IndexModel{
-		Keys:    bson.D{{Key: "refresh_token_hash", Value: 1}},
-		Options: options.Index().SetUnique(true),
-	}
-
-	_, err := tr.collection.Indexes().CreateMany(ctx, []mongo.IndexModel{
-		ttlIndex,
-		userIndex,
-		hashIndex,
-	})
-	return err
 }

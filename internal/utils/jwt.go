@@ -8,16 +8,16 @@ import (
 )
 
 type Claims struct {
-	UserId string `json:"user_id"`
-	Email  string `json:"email"`
+	UserId    string `json:"user_id"`
+	SessionId string `json:"session_id"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(userId, email string, jwtSecret string, refreshTokenTTL, accessTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
+func GenerateToken(userId, sessionID string, jwtSecret string, refreshTokenTTL, accessTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
 	now := time.Now()
 	accessClaims := &Claims{
-		UserId: userId,
-		Email:  email,
+		UserId:    userId,
+		SessionId: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(accessTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -33,8 +33,8 @@ func GenerateToken(userId, email string, jwtSecret string, refreshTokenTTL, acce
 	}
 
 	refreshClaims := &Claims{
-		UserId: userId,
-		Email:  email,
+		UserId:    userId,
+		SessionId: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(refreshTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),

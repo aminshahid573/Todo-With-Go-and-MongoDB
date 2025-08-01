@@ -14,8 +14,7 @@ type contextKey string
 
 // Define constants for the context keys. This avoids "magic strings" in your code.
 const (
-	UserIDKey    = contextKey("user_id")
-	UserEmailKey = contextKey("user_email")
+	UserIDKey = contextKey("user_id")
 )
 
 func Auth(jwtSecret string) func(http.Handler) http.Handler {
@@ -40,7 +39,6 @@ func Auth(jwtSecret string) func(http.Handler) http.Handler {
 			}
 
 			ctx := context.WithValue(r.Context(), UserIDKey, claims.UserId)
-			ctx = context.WithValue(ctx, UserEmailKey, claims.Email)
 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

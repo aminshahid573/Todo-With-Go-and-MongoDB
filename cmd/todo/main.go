@@ -13,6 +13,7 @@ import (
 	"github.com/aminshahid573/todo-with-mongo/internal/database"
 	"github.com/aminshahid573/todo-with-mongo/internal/handlers"
 	"github.com/aminshahid573/todo-with-mongo/internal/middlewares"
+	"github.com/aminshahid573/todo-with-mongo/internal/redis"
 	"github.com/aminshahid573/todo-with-mongo/internal/repositories"
 	"github.com/aminshahid573/todo-with-mongo/internal/router"
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
@@ -21,6 +22,7 @@ import (
 func main() {
 	cfg := config.MustLoad()
 
+	//database configuration
 	dbConfig := database.Config{
 		URI:     cfg.Database.URI,
 		Name:    cfg.Database.Name,
@@ -36,30 +38,44 @@ func main() {
 	}
 	slog.Info("Successfully connected to database", "database", cfg.Database.Name)
 
+	//load redis
+	redisConfig := redis.New(cfg)
+	if err := redisConfig.InitRedis(); err != nil {
+		slog.Error("Failed to initialize Redis", "error", err)
+		os.Exit(1)
+	}
+
+	slog.Info("Redis connected successfully")
+
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
 		if err := db.Close(ctx); err != nil {
 			slog.Error("Failed to close database connection", "error", err)
+		} else {
+			slog.Info("Database connection closed successfully")
+		}
+
+		if err := redisConfig.Client.Close(); err != nil {
+			slog.Error("Error closing Redis connection", "error", err)
+		} else {
+			slog.Info("Redis connection closed successfully")
 		}
 	}()
 
+	//test redis connection
+	if err := redisConfig.TestRedisConnection(); err != nil {
+		slog.Error("Redis connection test failed", "error", err)
+		os.Exit(1)
+	}
+
 	// -----repositories begins--------
 	authRepo := repositories.NewAuthRepository(db)
-	tokenRepo := repositories.NewMongoTokenRepository(db)
+	tokenRepo := repositories.NewTokenRepository(redisConfig.Client)
 	userRepo := repositories.NewUserRepository(db)
 
 	//-----repositories end--------------
-
-	// Initialize indexes
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	if err := tokenRepo.EnsureIndexes(ctx); err != nil {
-		slog.Error("Failed to ensure token indexes", "error", err)
-		os.Exit(1)
-	}
 
 	//---------services begins---------
 	authService, err := services.NewAuthService(
@@ -82,7 +98,7 @@ func main() {
 
 	//-------handlers begins----------
 	authHandler := handlers.NewAuthHandler(authService)
-	userHandler := handlers.NewUserService(userService)
+	userHandler := handlers.NewUserHandler(userService)
 
 	//---------handlers end-----------
 
@@ -109,8 +125,10 @@ func main() {
 			slog.Error("Failed to Start Server", "error", err)
 			os.Exit(1)
 		}
-		slog.Info("Server started successfully with HTTPS", "address", cfg.HTTPServer.Addr)
+
 	}()
+
+	slog.Info("Server is ready to accept connections")
 
 	<-done
 

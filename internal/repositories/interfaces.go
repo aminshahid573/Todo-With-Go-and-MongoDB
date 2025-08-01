@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"context"
-	"time"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -11,7 +10,7 @@ import (
 type AuthRepository interface {
 	Create(ctx context.Context, user *models.UserModel) error
 	FindByEmail(ctx context.Context, email string) (*models.UserModel, error)
-	FindByID(ctx context.Context, userId bson.ObjectID) (*models.UserModel, error)
+	FindByID(ctx context.Context, userId string) (*models.UserModel, error)
 	UpdateLastLogin(ctx context.Context, id bson.ObjectID) error
 }
 
@@ -22,8 +21,8 @@ type UserRepository interface {
 }
 
 type TokenRepository interface {
-	Store(ctx context.Context, userID bson.ObjectID, refreshToken string, refreshTokenTTL time.Duration) error
-	Delete(ctx context.Context, refreshToken string) error
-	GetUserIDByToken(ctx context.Context, refreshToken string) (bson.ObjectID, error)
-	EnsureIndexes(ctx context.Context) error
+	StoreRefreshToken(ctx context.Context, deviceFingerprint, userID, token string, ttlSeconds int) error
+	GetRefreshToken(ctx context.Context, userID, deviceFingerprint string) (string, error)
+	DeleteRefreshToken(ctx context.Context, userID, deviceFingerprint string) error
+	DeleteAllRefreshTokensForUser(ctx context.Context, userID string) error
 }

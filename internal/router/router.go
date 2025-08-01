@@ -8,16 +8,18 @@ import (
 )
 
 type Router struct {
-	authHandler    *handlers.AuthHandler
-	userHandler    *handlers.UserHandler
-	authMiddleware func(http.Handler) http.Handler
+	authHandler           *handlers.AuthHandler
+	userHandler           *handlers.UserHandler
+	authMiddleware        func(http.Handler) http.Handler
+	FingerPrintMiddleware func(http.Handler) http.Handler
 }
 
 func New(authHandler *handlers.AuthHandler, userHandler *handlers.UserHandler, jwtSecret string) *Router {
 	return &Router{
-		authHandler:    authHandler,
-		userHandler:    userHandler,
-		authMiddleware: middlewares.Auth(jwtSecret),
+		authHandler:           authHandler,
+		userHandler:           userHandler,
+		authMiddleware:        middlewares.Auth(jwtSecret),
+		FingerPrintMiddleware: middlewares.FingerprintMiddleware,
 	}
 }
 

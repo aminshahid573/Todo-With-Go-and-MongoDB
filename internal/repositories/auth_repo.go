@@ -59,9 +59,15 @@ func (ar *authRepository) FindByEmail(ctx context.Context, email string) (*model
 	return &user, nil
 }
 
-func (ar *authRepository) FindByID(ctx context.Context, userId bson.ObjectID) (*models.UserModel, error) {
+func (ar *authRepository) FindByID(ctx context.Context, userId string) (*models.UserModel, error) {
+
+	oid, err := bson.ObjectIDFromHex(userId)
+	if err != nil {
+		return nil, fmt.Errorf("inavlid userid : %w", err)
+	}
+
 	var user models.UserModel
-	err := ar.collection.FindOne(ctx, bson.D{{Key: "_id", Value: userId}}).Decode(&user)
+	err = ar.collection.FindOne(ctx, bson.D{{Key: "_id", Value: oid}}).Decode(&user)
 
 	if err != nil {
 		if err == mongo.ErrNoDocuments {

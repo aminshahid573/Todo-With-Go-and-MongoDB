@@ -22,8 +22,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const routeDefinitions = [
         { category: 'Auth', method: 'POST', path: '/api/auth/register', id: 'register', body: '{\n  "name": "Your Name",\n  "email": "test@example.com",\n  "password": "password1234"\n}' },
         { category: 'Auth', method: 'POST', path: '/api/auth/login', id: 'login', body: '{\n  "email": "test@example.com",\n  "password": "password1234"\n}', saveToken: { from: 'data.access_token' } },
-        { category: 'Auth', method: 'GET', path: '/api/auth/logout', id: 'logout', requiresAuth: true },
-        { category: 'Auth', method: 'GET', path: '/api/auth/refresh-token', id: 'refresh-token', requiresAuth: true, saveToken: { from: 'data.access_token' } },
+        { category: 'Auth', method: 'POST', path: '/api/auth/logout', id: 'logout', requiresAuth: true },
+        { category: 'Auth', method: 'POST', path: '/api/auth/refresh-token', id: 'refresh-token', requiresAuth: true, saveToken: { from: 'data.access_token' } },
         
         { category: 'User Management', method: 'GET', path: '/api/users/me', id: 'me', requiresAuth: true },
         { category: 'User Management', method: 'PATCH', path: '/api/users/me/change-name', id: 'change-name', requiresAuth: true, body: '{\n  "new_name": "My Awesome New Name"\n}' },
