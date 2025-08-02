@@ -5,19 +5,23 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 type Claims struct {
 	UserId    string `json:"user_id"`
+	DeviceId  string `json:"device_id"`
 	SessionId string `json:"session_id"`
 	jwt.RegisteredClaims
 }
 
-func GenerateToken(userId, sessionID string, jwtSecret string, refreshTokenTTL, accessTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
+func GenerateToken(userId, deviceID string, jwtSecret string, refreshTokenTTL, accessTokenTTL time.Duration) (accessToken, refreshToken, jti string, err error) {
 	now := time.Now()
+	jti = uuid.NewString()
 	accessClaims := &Claims{
 		UserId:    userId,
-		SessionId: sessionID,
+		DeviceId:  deviceID,
+		SessionId: jti,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(accessTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -29,12 +33,13 @@ func GenerateToken(userId, sessionID string, jwtSecret string, refreshTokenTTL, 
 	accessToken, err = accessTokenSigned.SignedString([]byte(jwtSecret))
 
 	if err != nil {
-		return "", "", fmt.Errorf("failed to create access token: %w", err)
+		return "", "", "", fmt.Errorf("failed to create access token: %w", err)
 	}
 
 	refreshClaims := &Claims{
 		UserId:    userId,
-		SessionId: sessionID,
+		DeviceId:  deviceID,
+		SessionId: jti,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(refreshTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -46,10 +51,10 @@ func GenerateToken(userId, sessionID string, jwtSecret string, refreshTokenTTL, 
 	refreshTokenSigned := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)
 	refreshToken, err = refreshTokenSigned.SignedString([]byte(jwtSecret))
 	if err != nil {
-		return "", "", fmt.Errorf("failed to create access refresh token: %w", err)
+		return "", "", "", fmt.Errorf("failed to create access refresh token: %w", err)
 	}
 
-	return accessToken, refreshToken, nil
+	return accessToken, refreshToken, jti, nil
 }
 
 func ValidateToken(tokenString, jwtSecret string) (*Claims, error) {

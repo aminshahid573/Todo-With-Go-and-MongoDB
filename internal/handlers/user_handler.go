@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/aminshahid573/todo-with-mongo/internal/middlewares"
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
 	"github.com/aminshahid573/todo-with-mongo/internal/types"
 	"github.com/aminshahid573/todo-with-mongo/internal/utils"
@@ -169,4 +170,22 @@ func (uh *UserHandler) DeleteUserHandler(w http.ResponseWriter, r *http.Request)
 
 	utils.WriteSuccessResponse(w, http.StatusOK, nil, "user deleted successfully")
 
+}
+
+func (uh *UserHandler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
+	// Get the user ID from the context (set by the auth middleware)
+	userID, ok := r.Context().Value(middlewares.UserIDKey).(string)
+	if !ok {
+		// This should be caught by auth middleware, but check anyway
+		utils.WriteErrorResponse(w, http.StatusUnauthorized, "Unauthorized", "")
+		return
+	}
+
+	sessions, err := uh.userService.GetUserSessions(r.Context(), userID)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "server error", "Could not retrieve sessions")
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, sessions, "successfully fetched sessions")
 }

@@ -72,7 +72,7 @@ func main() {
 
 	// -----repositories begins--------
 	authRepo := repositories.NewAuthRepository(db)
-	tokenRepo := repositories.NewTokenRepository(redisConfig.Client)
+	tokenRepo := repositories.NewRedisTokenRepository(redisConfig.Client)
 	userRepo := repositories.NewUserRepository(db)
 
 	//-----repositories end--------------
@@ -92,7 +92,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	userService := services.NewUserService(userRepo)
+	userService := services.NewUserService(userRepo, tokenRepo)
 
 	//--------services end-------------
 
@@ -103,7 +103,7 @@ func main() {
 	//---------handlers end-----------
 
 	//router
-	appRouter := router.New(authHandler, userHandler, cfg.JWTSecret)
+	appRouter := router.New(authHandler, userHandler, cfg.JWTSecret, cfg.Env)
 	handler := middlewares.EnableCORS(appRouter.SetupRoutes())
 
 	server := &http.Server{

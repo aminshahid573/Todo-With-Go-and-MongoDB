@@ -9,8 +9,9 @@ func EnableCORS(next http.Handler) http.Handler {
 		origin := r.Header.Get("Origin")
 
 		allowedOrigins := map[string]bool{
-			"https://localhost:5500": true,
-			"https://127.0.0.1:5500": true,
+			"https://localhost:5500":      true,
+			"https://127.0.0.1:5500":      true,
+			"https://192.168.254.20:5500": true,
 		}
 
 		if allowedOrigins[origin] {

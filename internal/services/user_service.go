@@ -14,13 +14,23 @@ import (
 )
 
 type UserService struct {
-	userRepo repositories.UserRepository
+	userRepo  repositories.UserRepository
+	tokenRepo repositories.TokenRepository
 }
 
-func NewUserService(userRepo repositories.UserRepository) *UserService {
+func NewUserService(userRepo repositories.UserRepository, tokenRepo repositories.TokenRepository) *UserService {
 	return &UserService{
-		userRepo: userRepo,
+		userRepo:  userRepo,
+		tokenRepo: tokenRepo,
 	}
+}
+
+// SessionDetails is a DTO (Data Transfer Object) for the response.
+type SessionDetails struct {
+	DeviceID  string `json:"deviceId"`
+	IPAddress string `json:"ipAddress"`
+	UserAgent string `json:"userAgent"`
+	LastSeen  string `json:"lastSeen"`
 }
 
 func (us *UserService) GetCurrentUser(ctx context.Context) (*models.UserModel, error) {
@@ -228,4 +238,23 @@ func (us *UserService) DeleteUser(ctx context.Context, id string) error {
 	}
 
 	return nil
+}
+
+func (us *UserService) GetUserSessions(ctx context.Context, userID string) ([]SessionDetails, error) {
+	sessionMaps, err := us.tokenRepo.FindAllSessionsByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	var sessions []SessionDetails
+	for _, sm := range sessionMaps {
+		sessions = append(sessions, SessionDetails{
+			DeviceID:  sm["deviceId"],
+			IPAddress: sm["ipAddress"],
+			UserAgent: sm["userAgent"],
+			LastSeen:  sm["lastSeen"],
+		})
+	}
+
+	return sessions, nil
 }

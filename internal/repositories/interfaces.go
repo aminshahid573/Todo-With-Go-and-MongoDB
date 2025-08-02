@@ -2,10 +2,18 @@ package repositories
 
 import (
 	"context"
+	"time"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
+
+type Session struct {
+	JTI       string    `redis:"jti"`
+	IPAddress string    `redis:"ipAddress"`
+	UserAgent string    `redis:"userAgent"`
+	LastSeen  time.Time `redis:"lastSeen"`
+}
 
 type AuthRepository interface {
 	Create(ctx context.Context, user *models.UserModel) error
@@ -21,8 +29,9 @@ type UserRepository interface {
 }
 
 type TokenRepository interface {
-	StoreRefreshToken(ctx context.Context, deviceFingerprint, userID, token string, ttlSeconds int) error
-	GetRefreshToken(ctx context.Context, userID, deviceFingerprint string) (string, error)
-	DeleteRefreshToken(ctx context.Context, userID, deviceFingerprint string) error
-	DeleteAllRefreshTokensForUser(ctx context.Context, userID string) error
+	StoreSessionInfo(ctx context.Context, userID, deviceID string, session *Session, expiration time.Duration) error
+	GetSessionJTI(ctx context.Context, userID, deviceID string) (string, error)
+	DeleteSession(ctx context.Context, userID, deviceID string) error
+	FindAllSessionsByUserID(ctx context.Context, userID string) ([]map[string]string, error)
+	DeleteAllSessionsForUser(ctx context.Context, userID string) error
 }

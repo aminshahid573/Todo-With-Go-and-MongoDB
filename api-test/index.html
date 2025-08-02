@@ -3,81 +3,104 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>API Test Bench Pro</title>
+    <title>API Workbench Pro</title>
     
-    <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/feather-icons"></script>
     
-    <!-- CodeMirror v5 Libraries -->
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.feather) {
+                feather.replace();
+            }
+        });
+    </script>
+    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-dark.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.css">
     
-    <!-- Your Custom Stylesheet -->
     <link rel="stylesheet" href="style.css" />
-</head>
-<body>
+</head><body>
+    <div class="aurora-background"></div>
     <div class="container">
-        <!-- ===== SIDEBAR ===== -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <h2>API Workbench</h2>
+                <button class="menu-button" id="close-sidebar-btn"><i data-feather="x"></i></button>
             </div>
-            <nav id="sidebar-nav">
-                <!-- API Routes will be injected here -->
-            </nav>
-            <div id="history-nav">
-                <!-- Request History will be injected here -->
+            <div class="sidebar-tabs">
+                <button class="sidebar-tab active" data-tab="routes">API Routes</button>
+                <button class="sidebar-tab" data-tab="workbench">Workbench</button>
+            </div>
+            <div class="sidebar-content">
+                <div class="sidebar-tab-content active" data-tab-content="routes">
+                    <div class="route-actions-header">
+                        <input type="text" id="route-search" placeholder="Filter routes...">
+                        <button class="add-route-btn" id="add-route-btn" title="Add new route"><i data-feather="plus"></i></button>
+                    </div>
+                    <nav id="sidebar-nav"></nav>
+                </div>
+                <div class="sidebar-tab-content" data-tab-content="workbench">
+                    <nav id="history-nav"></nav>
+                </div>
             </div>
             <div class="sidebar-footer">
                 <div class="global-settings">
-                    <div class="form-group">
-                        <label for="api-base-url">API Base URL</label>
-                        <input type="text" id="api-base-url">
-                    </div>
-                    <div class="form-group">
-                        <label for="auth-token-display">Bearer Token</label>
-                        <input type="text" id="auth-token-display" readonly placeholder="Login to populate">
-                    </div>
+                    <div class="form-group"><label for="api-base-url">API Base URL</label><input type="text" id="api-base-url"></div>
+                    <div class="form-group"><label for="auth-token-display">Bearer Token</label><input type="text" id="auth-token-display" readonly placeholder="Login to populate"></div>
                 </div>
-                <div class="theme-switch-wrapper">
-                    <i data-feather="sun"></i>
-                    <label class="theme-switch" for="theme-toggle">
-                        <input type="checkbox" id="theme-toggle" />
-                        <div class="slider"></div>
-                    </label>
-                    <i data-feather="moon"></i>
-                </div>
+                <div class="theme-switch-wrapper"><i data-feather="sun"></i><label class="theme-switch" for="theme-toggle"><input type="checkbox" id="theme-toggle" /><div class="slider"></div></label><i data-feather="moon"></i></div>
             </div>
         </aside>
 
-        <!-- ===== MAIN CONTENT ===== -->
         <main class="main-content" id="main-content">
+            <button class="menu-button" id="open-sidebar-btn"><i data-feather="menu"></i></button>
             <div class="welcome-screen">
                 <i data-feather="box" class="welcome-icon"></i>
-                <h1>Welcome to API Test Bench Pro</h1>
-                <p>Select an endpoint or a history item to begin.</p>
+                <h1 class="welcome-title">API Workbench Pro</h1>
+                <p>Add a route or select one from the sidebar to begin.</p>
             </div>
         </main>
     </div>
-
-    <!-- ===== SCRIPT LIBRARIES ===== -->
-    <!-- CodeMirror v5 Core & Addons -->
+    <div class="modal-overlay" id="confirm-modal-overlay">
+        <div class="modal" id="confirm-modal">
+            <div class="modal-header">
+                <h3 id="confirm-modal-title">Confirm Action</h3>
+                <button id="confirm-modal-close-btn"><i data-feather="x"></i></button>
+            </div>
+            <p id="confirm-modal-message" style="margin: 1rem 0;"></p>
+            <div class="confirm-modal-actions">
+                <button id="confirm-modal-cancel-btn" class="btn-secondary">Cancel</button>
+                <button id="confirm-modal-confirm-btn" class="btn-danger">Confirm</button>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="route-modal-overlay">
+        <div class="modal" id="route-modal">
+            <div class="modal-header"><h3 id="modal-title">Add New Route</h3><button id="modal-close-btn"><i data-feather="x"></i></button></div>
+            <form id="route-form">
+                <input type="hidden" id="route-id-input">
+                <div class="form-group"><label for="route-method-input">HTTP Method</label><select id="route-method-input" required><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option></select></div>
+                <div class="form-group"><label for="route-path-input">Path (e.g., /api/users/{id})</label><input type="text" id="route-path-input" required placeholder="/api/users"></div>
+                <div class="form-group"><label for="route-category-input">Category</label><input type="text" id="route-category-input" required placeholder="User Management"></div>
+                <div class="form-group"><label for="route-body-input">Default Body (JSON, optional)</label><textarea id="route-body-input" rows="5" placeholder='{\n  "key": "value"\n}'></textarea></div>
+                <div class="form-group checkbox-group"><input type="checkbox" id="route-auth-input"><label for="route-auth-input">Requires Auth?</label></div>
+                <button type="submit" id="modal-save-btn">Save Route</button>
+            </form>
+        </div>
+       
+    </div>
+    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/search.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/scroll/annotatescrollbar.min.js"></script>
     
-    <!-- Your Custom Script -->
     <script src="script.js"></script>
 </body>
-</html>s
+</html>

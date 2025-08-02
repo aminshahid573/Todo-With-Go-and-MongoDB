@@ -91,12 +91,6 @@ func (as *AuthService) Register(ctx context.Context, req types.RegisterRequest) 
 
 func (as *AuthService) Login(ctx context.Context, req types.LoginRequest) (*types.LoginResponse, error) {
 
-	// Extract fingerprint from context
-	fingerprint, ok := ctx.Value(middlewares.FingerprintKey).(string)
-	if !ok || fingerprint == "" {
-		return nil, errors.New("device fingerprint missing")
-	}
-
 	existingUser, err := as.authRepo.FindByEmail(ctx, req.Email)
 
 	if err != nil {
@@ -123,9 +117,25 @@ func (as *AuthService) Login(ctx context.Context, req types.LoginRequest) (*type
 		slog.Warn("failed to update last login", "error", err, "user_id", existingUser.ID.Hex())
 	}
 
-	accessToken, refreshToken, err := utils.GenerateToken(
+	deviceID, ok := ctx.Value(middlewares.DeviceIDKey).(string)
+	if !ok || deviceID == "" {
+		// This should never happen if the middleware is applied correctly
+		return nil, errors.New("could not retrieve device identifier")
+	}
+
+	ipAddr, ok := ctx.Value(middlewares.IPKey).(string)
+	if !ok || ipAddr == "" {
+		return nil, errors.New("could not retrieve ip address")
+	}
+
+	userAgent, ok := ctx.Value(middlewares.UserAgentKey).(string)
+	if !ok || userAgent == "" {
+		return nil, errors.New("could not retrieve user agent")
+	}
+
+	accessToken, refreshToken, jti, err := utils.GenerateToken(
 		existingUser.GetId(),
-		fingerprint,
+		deviceID,
 		as.JWTSecret,
 		as.RefreshTokenTTL,
 		as.AccessTokenTTL,
@@ -136,18 +146,25 @@ func (as *AuthService) Login(ctx context.Context, req types.LoginRequest) (*type
 		return nil, fmt.Errorf("failed to generate token :%w", err)
 	}
 
+	session := &repositories.Session{
+		JTI:       jti,
+		IPAddress: ipAddr,
+		UserAgent: userAgent,
+		LastSeen:  time.Now(),
+	}
+
 	// Clean up any existing session for this device (ensures single session per device)
-	if err := as.tokenRepo.DeleteRefreshToken(ctx, existingUser.GetId(), fingerprint); err != nil {
-		slog.Debug("No existing session to clean up", "user_id", existingUser.GetId(), "fingerprint", fingerprint)
+	if err := as.tokenRepo.DeleteSession(ctx, existingUser.GetId(), deviceID); err != nil {
+		slog.Debug("No existing session to clean up", "user_id", existingUser.GetId(), "fingerprint", deviceID)
 	}
 
 	// Store new refresh token
-	if err := as.tokenRepo.StoreRefreshToken(ctx, fingerprint, existingUser.GetId(), refreshToken, int(as.RefreshTokenTTL.Seconds())); err != nil {
+	if err := as.tokenRepo.StoreSessionInfo(ctx, existingUser.GetId(), deviceID, session, as.RefreshTokenTTL); err != nil {
 		slog.Error("Failed to store refresh token", "error", err)
 		return nil, fmt.Errorf("failed to store refresh token: %w", err)
 	}
 
-	slog.Info("User logged in successfully", "user_id", existingUser.ID.Hex(), "fingerprint", fingerprint)
+	slog.Info("User logged in successfully", "user_id", existingUser.ID.Hex(), "fingerprint", deviceID)
 
 	return &types.LoginResponse{
 		User: &types.UserResponse{
@@ -174,7 +191,7 @@ func (as *AuthService) Logout(ctx context.Context, refreshToken string) error {
 	}
 
 	// Delete the refresh token from Redis using userID and device fingerprint
-	if err := as.tokenRepo.DeleteRefreshToken(ctx, claims.UserId, claims.SessionId); err != nil {
+	if err := as.tokenRepo.DeleteSession(ctx, claims.UserId, claims.DeviceId); err != nil {
 		return fmt.Errorf("failed to delete refresh token: %w", err)
 	}
 
@@ -191,15 +208,15 @@ func (as *AuthService) RefreshToken(ctx context.Context, refreshToken string) (*
 	}
 
 	// 2. Check if refresh token exists in Redis and matches
-	storedToken, err := as.tokenRepo.GetRefreshToken(ctx, claims.UserId, claims.SessionId)
+	storedJti, err := as.tokenRepo.GetSessionJTI(ctx, claims.UserId, claims.DeviceId)
 	if err != nil {
 		return nil, fmt.Errorf("refresh token not found in Redis: %w", err)
 	}
 
-	if storedToken != refreshToken {
+	if storedJti != claims.SessionId {
 		// Token mismatch might indicate token reuse attack - delete all sessions for security
 		slog.Warn("Refresh token mismatch detected", "user_id", claims.UserId, "session_id", claims.SessionId)
-		_ = as.tokenRepo.DeleteAllRefreshTokensForUser(ctx, claims.UserId)
+		_ = as.tokenRepo.DeleteAllSessionsForUser(ctx, claims.UserId)
 		return nil, fmt.Errorf("refresh token mismatch - possible security breach")
 	}
 
@@ -211,11 +228,11 @@ func (as *AuthService) RefreshToken(ctx context.Context, refreshToken string) (*
 
 	if !user.IsActive {
 		// Delete all tokens for inactive user
-		_ = as.tokenRepo.DeleteAllRefreshTokensForUser(ctx, claims.UserId)
+		_ = as.tokenRepo.DeleteAllSessionsForUser(ctx, claims.UserId)
 		return nil, fmt.Errorf("user account is deactivated")
 	}
 
-	newAccessToken, newRefreshToken, err := utils.GenerateToken(
+	newAccessToken, newRefreshToken, jti, err := utils.GenerateToken(
 		user.GetId(),
 		claims.SessionId, // Keep same session ID (device fingerprint)
 		as.JWTSecret,
@@ -226,8 +243,24 @@ func (as *AuthService) RefreshToken(ctx context.Context, refreshToken string) (*
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate new tokens: %w", err)
 	}
+	ipAddr, ok := ctx.Value(middlewares.IPKey).(string)
+	if !ok || ipAddr == "" {
+		return nil, errors.New("could not retrieve ip address")
+	}
 
-	if err := as.tokenRepo.StoreRefreshToken(ctx, claims.SessionId, user.GetId(), newRefreshToken, int(as.RefreshTokenTTL.Seconds())); err != nil {
+	userAgent, ok := ctx.Value(middlewares.UserAgentKey).(string)
+	if !ok || userAgent == "" {
+		return nil, errors.New("could not retrieve user agent")
+	}
+
+	session := &repositories.Session{
+		JTI:       jti,
+		IPAddress: ipAddr,
+		UserAgent: userAgent,
+		LastSeen:  time.Now(),
+	}
+
+	if err := as.tokenRepo.StoreSessionInfo(ctx, user.GetId(), claims.DeviceId, session, as.RefreshTokenTTL); err != nil {
 		return nil, fmt.Errorf("failed to store new refresh token: %w", err)
 	}
 
@@ -242,7 +275,7 @@ func (as *AuthService) RefreshToken(ctx context.Context, refreshToken string) (*
 
 // LogoutAllDevices logs out user from all devices
 func (as *AuthService) LogoutAllDevices(ctx context.Context, userID string) error {
-	if err := as.tokenRepo.DeleteAllRefreshTokensForUser(ctx, userID); err != nil {
+	if err := as.tokenRepo.DeleteAllSessionsForUser(ctx, userID); err != nil {
 		return fmt.Errorf("failed to logout from all devices: %w", err)
 	}
 	slog.Info("User logged out from all devices", "user_id", userID)
