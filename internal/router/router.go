@@ -10,15 +10,22 @@ import (
 type Router struct {
 	authHandler        *handlers.AuthHandler
 	userHandler        *handlers.UserHandler
+	todoHandler        *handlers.TodoHandler
 	authMiddleware     func(http.Handler) http.Handler
 	deviceIDMiddleware func(http.Handler) http.Handler
 	// FingerPrintMiddleware func(http.Handler) http.Handler
 }
 
-func New(authHandler *handlers.AuthHandler, userHandler *handlers.UserHandler, jwtSecret, env string) *Router {
+func New(
+	authHandler *handlers.AuthHandler,
+	userHandler *handlers.UserHandler,
+	todoHandler *handlers.TodoHandler,
+	jwtSecret,
+	env string) *Router {
 	return &Router{
 		authHandler:        authHandler,
 		userHandler:        userHandler,
+		todoHandler:        todoHandler,
 		authMiddleware:     middlewares.Auth(jwtSecret),
 		deviceIDMiddleware: middlewares.DeviceIDMiddleware(env),
 		// FingerPrintMiddleware: middlewares.FingerprintMiddleware,

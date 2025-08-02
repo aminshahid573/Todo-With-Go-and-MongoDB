@@ -35,7 +35,7 @@ type TokenResponse struct {
 	RefreshToken string `json:"-"`
 }
 
-//Auth handler req/res
+//user handler req/res
 type ChangeNameRequest struct {
 	NewName string `json:"new_name" validate:"required,min=3,max=50"`
 }
@@ -43,4 +43,13 @@ type ChangeNameRequest struct {
 type ChangePasswordRequest struct {
 	OldPassword string `json:"old_password" validate:"required,min=8"`
 	NewPassword string `json:"new_password" validate:"required,min=8"`
+}
+
+//todo handler req/res
+type CreateTodoRequest struct {
+	Title    string    `json:"title" validate:"required,min=3,max=200"`
+	Content  string    `json:"content,omitempty" validate:"max=1000"`
+	Priority string    `json:"priority,omitempty" validate:"omitempty,oneof=low medium high"`
+	DueDate  time.Time `json:"due_date,omitempty"`
+	Tags     []string  `json:"tags,omitempty" validate:"dive,required"`
 }

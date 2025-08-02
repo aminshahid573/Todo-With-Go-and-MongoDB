@@ -35,3 +35,9 @@ type TokenRepository interface {
 	FindAllSessionsByUserID(ctx context.Context, userID string) ([]map[string]string, error)
 	DeleteAllSessionsForUser(ctx context.Context, userID string) error
 }
+
+//todo interface
+
+type TodoRepository interface {
+	Create(ctx context.Context, todo *models.TodoModel) error
+}
