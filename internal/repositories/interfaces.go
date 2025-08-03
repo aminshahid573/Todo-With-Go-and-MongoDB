@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
+	"github.com/aminshahid573/todo-with-mongo/internal/types"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -40,4 +41,6 @@ type TokenRepository interface {
 
 type TodoRepository interface {
 	Create(ctx context.Context, todo *models.TodoModel) error
+	GetTodos(ctx context.Context, filters types.TodoFilter) (*types.GetTodosAggregatedResult, error)
+	FindById(ctx context.Context, id string) (*models.TodoModel, error)
 }

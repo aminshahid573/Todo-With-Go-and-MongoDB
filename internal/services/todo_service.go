@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"fmt"
+	"math"
+	"time"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
 	"github.com/aminshahid573/todo-with-mongo/internal/middlewares"
@@ -51,4 +53,55 @@ func (ts *TodoService) CreateTodo(ctx context.Context, req *types.CreateTodoRequ
 
 	return &todo, nil
 
+}
+
+func (ts *TodoService) GetTodos(ctx context.Context, filters types.TodoFilter) (*types.TodoPaginatedResponse, error) {
+	userId, ok := ctx.Value(middlewares.UserIDKey).(string)
+	if !ok {
+		return nil, fmt.Errorf("unauthorized: user not found in context")
+	}
+
+	filters.UserId = userId
+
+	rawAggregatedTodo, err := ts.todoRepo.GetTodos(ctx, filters)
+	if err != nil {
+		return nil, fmt.Errorf("Failed to get todos : %w", err)
+	}
+
+	totolaDocs := int(rawAggregatedTodo.TotalCount)
+	totalPages := int(math.Ceil(float64(totolaDocs) / float64(filters.Limit)))
+	hasPrev := filters.Page > 1
+	hasNext := filters.Page < totalPages
+
+	response := &types.TodoPaginatedResponse{
+		Todos:      rawAggregatedTodo.Data,
+		Page:       filters.Page,
+		Limit:      filters.Limit,
+		Total:      int64(totolaDocs),
+		TotalPages: totalPages,
+		HasNext:    filters.Page < totalPages,
+		HasPrev:    filters.Page > 1,
+		Timestamp:  time.Now(),
+	}
+
+	if hasNext {
+		nextPage := filters.Page + 1
+		response.NextPage = &nextPage
+
+	}
+	if hasPrev {
+		prevPage := filters.Page - 1
+		response.PrevPage = &prevPage
+	}
+
+	return response, nil
+
+}
+
+func (ts *TodoService) GetTodoByID(ctx context.Context, id string) (*models.TodoModel, error) {
+	todo, err := ts.todoRepo.FindById(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get todo by ID: %w", err)
+	}
+	return todo, nil
 }

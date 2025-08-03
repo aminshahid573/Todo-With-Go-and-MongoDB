@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
 	"github.com/aminshahid573/todo-with-mongo/internal/types"
@@ -51,4 +53,80 @@ func (th *TodoHandler) CreateTodoHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	utils.WriteSuccessResponse(w, http.StatusOK, createdTodoResponse, "Todo Created successfully")
+}
+
+func (th *TodoHandler) GetTodosHandler(w http.ResponseWriter, r *http.Request) {
+
+	var filters types.TodoFilter
+	page := th.parseIntOrDefault(r.URL.Query().Get("page"), 1)
+	limit := th.parseIntOrDefault(r.URL.Query().Get("limit"), 10)
+
+	if page < 1 {
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Page must be greater than 0", "")
+		return
+	}
+	if limit < 1 || limit > 100 {
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Limit must be between 1 and 100", "")
+		return
+	}
+
+	filters = types.TodoFilter{
+		Completed: th.parseBooleanFilter(r.URL.Query().Get("completed")),
+		Priority:  r.URL.Query().Get("priority"),
+		Tag:       r.URL.Query().Get("tag"),
+		Search:    r.URL.Query().Get("q"),
+		SortBy:    r.URL.Query().Get("sort_by"),
+		SortOrder: r.URL.Query().Get("sort_order"),
+		Page:      page,
+		Limit:     limit,
+	}
+
+	todos, err := th.todoService.GetTodos(r.Context(), filters)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "failed to get todos", err.Error())
+		return
+	}
+	utils.WriteSuccessResponse(w, http.StatusOK, todos, "successfully fetched todos")
+
+}
+
+func (th *TodoHandler) GetTodoByIDHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	todo, err := th.todoService.GetTodoByID(r.Context(), id)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "failed to get todo", err.Error())
+		return
+	}
+	utils.WriteSuccessResponse(w, http.StatusOK, todo, "successfully fetched todo")
+}
+
+// helper functions
+func (th *TodoHandler) parseIntOrDefault(valueStr string, fallback int) int {
+	if valueStr == "" {
+		return fallback
+	}
+
+	valueInt, err := strconv.Atoi(valueStr)
+
+	if err != nil {
+		return fallback
+	}
+	return valueInt
+}
+
+func (th *TodoHandler) parseBooleanFilter(valueStr string) *bool {
+	if valueStr == "" {
+		return nil // No filter
+	}
+
+	switch strings.ToLower(valueStr) {
+	case "true", "1":
+		val := true
+		return &val
+	case "false", "0":
+		val := false
+		return &val
+	default:
+		return nil
+	}
 }
