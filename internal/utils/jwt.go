@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aminshahid573/todo-with-mongo/errors"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -33,7 +34,7 @@ func GenerateToken(userId, deviceID string, jwtSecret string, refreshTokenTTL, a
 	accessToken, err = accessTokenSigned.SignedString([]byte(jwtSecret))
 
 	if err != nil {
-		return "", "", "", fmt.Errorf("failed to create access token: %w", err)
+		return "", "", "", errors.InternalError("failed to create access token", err)
 	}
 
 	refreshClaims := &Claims{
@@ -51,7 +52,7 @@ func GenerateToken(userId, deviceID string, jwtSecret string, refreshTokenTTL, a
 	refreshTokenSigned := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)
 	refreshToken, err = refreshTokenSigned.SignedString([]byte(jwtSecret))
 	if err != nil {
-		return "", "", "", fmt.Errorf("failed to create access refresh token: %w", err)
+		return "", "", "", errors.InternalError("failed to create refresh token", err)
 	}
 
 	return accessToken, refreshToken, jti, nil
@@ -66,12 +67,28 @@ func ValidateToken(tokenString, jwtSecret string) (*Claims, error) {
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("invalid token: %w", err)
+		return nil, errors.Unauthorized("invalid token", err)
 	}
 
 	claims, ok := token.Claims.(*Claims)
 	if !ok || !token.Valid {
-		return nil, fmt.Errorf("invalid token claims")
+		return nil, errors.Unauthorized("invalid token claims", nil)
 	}
 	return claims, nil
 }
+
+//the doc is old so i dont underatnd , so i'll implement this later
+
+// func handleJWTErrors(err error) *errors.AppError {
+// 	var ve *jwt.ValidationError
+// 	if stderrors.As(err, &ve) {
+// 		if ve.Errors&jwt.ValidationErrorMalformed != 0 {
+// 			return errors.Unauthorized("Malformed token", err)
+// 		} else if ve.Errors&jwt.ValidationErrorExpired != 0 {
+// 			return errors.Unauthorized("Token has expired", err)
+// 		} else if ve.Errors&jwt.ValidationErrorSignatureInvalid != 0 {
+// 			return errors.Unauthorized("Invalid token signature", err)
+// 		}
+// 		return errors.Unauthorized("Invalid token", err)
+// 	}
+// }

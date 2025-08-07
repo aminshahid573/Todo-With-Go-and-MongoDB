@@ -17,6 +17,7 @@ import (
 	"github.com/aminshahid573/todo-with-mongo/internal/repositories"
 	"github.com/aminshahid573/todo-with-mongo/internal/router"
 	"github.com/aminshahid573/todo-with-mongo/internal/services"
+	"github.com/aminshahid573/todo-with-mongo/internal/utils"
 )
 
 func main() {
@@ -70,6 +71,9 @@ func main() {
 		os.Exit(1)
 	}
 
+	//error handling
+	responseWriter := utils.NewResponseWriter(slog.Default()) //TODO:: change to the actual logger
+
 	// -----repositories begins--------
 	authRepo := repositories.NewAuthRepository(db)
 	tokenRepo := repositories.NewRedisTokenRepository(redisConfig.Client)
@@ -96,11 +100,10 @@ func main() {
 	userService := services.NewUserService(userRepo, tokenRepo)
 	todoService := services.NewTodoService(todoRepo)
 
-
 	//--------services end-------------
 
 	//-------handlers begins----------
-	authHandler := handlers.NewAuthHandler(authService)
+	authHandler := handlers.NewAuthHandler(authService, responseWriter)
 	userHandler := handlers.NewUserHandler(userService)
 	todoHandler := handlers.NewTodoHandler(todoService)
 

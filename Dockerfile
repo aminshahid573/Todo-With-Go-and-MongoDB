@@ -30,5 +30,5 @@ COPY --from=builder /app/key.pem .
 # Expose the port your application runs on
 EXPOSE 8080
 
-# Run the application
-CMD ["./main"]
+# Run the application with config flag
+CMD ["./main", "-config=config/local.yaml"]

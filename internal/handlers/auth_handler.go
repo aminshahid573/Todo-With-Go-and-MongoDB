@@ -12,12 +12,14 @@ import (
 )
 
 type AuthHandler struct {
-	authService *services.AuthService
+	authService    *services.AuthService
+	responseWriter *utils.ResponseWriter
 }
 
-func NewAuthHandler(authService *services.AuthService) *AuthHandler {
+func NewAuthHandler(authService *services.AuthService, responseWriter *utils.ResponseWriter) *AuthHandler {
 	return &AuthHandler{
-		authService: authService,
+		authService:    authService,
+		responseWriter: responseWriter,
 	}
 }
 
@@ -27,40 +29,30 @@ func (ah *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	err := json.NewDecoder(r.Body).Decode(&req)
 
 	if err != nil {
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "invalid json", err.Error())
-		slog.Error("invalid json", "error=", err.Error())
+		ah.responseWriter.Error(w, http.StatusBadRequest, "INVALID_JSON", "Invalid request format")
 		return
 	}
 	slog.Info("Received Register request", "from=", r.RemoteAddr)
 
 	validate := validator.New()
-	err = validate.Struct(req)
-
-	if err != nil {
-		if validationErrors, ok := err.(validator.ValidationErrors); ok {
-			utils.WriteValidationError(w, validationErrors)
-			slog.Error("validation error", "error", validationErrors)
-			return
-		}
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request", "")
-		return
+	if err = validate.Struct(req); err != nil {
+		ah.responseWriter.HandleError(w, err)
 	}
 
 	userResponse, err := ah.authService.Register(r.Context(), req)
 	if err != nil {
-		utils.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to create user", err.Error())
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
-	utils.WriteSuccessResponse(w, http.StatusOK, userResponse, "User Registered Successfully")
+	ah.responseWriter.Success(w, http.StatusOK, userResponse, "User Registered Successfully")
 }
 
 func (ah *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	var req types.LoginRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		slog.Error("invalid json", "error", err.Error(), "remote_addr", r.RemoteAddr)
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "invalid json", err.Error())
+		ah.responseWriter.Error(w, http.StatusBadRequest, "INVALID_JSON", "Invalid request format")
 		return
 	}
 
@@ -68,25 +60,20 @@ func (ah *AuthHandler) LoginHandler(w http.ResponseWriter, r *http.Request) {
 
 	validate := validator.New()
 	if err := validate.Struct(req); err != nil {
-		if validationErrors, ok := err.(validator.ValidationErrors); ok {
-			slog.Error("validation error", "errors", validationErrors)
-			utils.WriteValidationError(w, validationErrors)
-			return
-		}
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request", "")
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
 	loginResponse, err := ah.authService.Login(r.Context(), req)
 	if err != nil {
 		slog.Error("login failed", "error", err, "email", req.Email)
-		utils.WriteErrorResponse(w, http.StatusUnauthorized, "Failed to login user", err.Error())
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
 	ah.setRefreshTokenCookie(w, loginResponse.RefreshToken)
 
-	utils.WriteSuccessResponse(w, http.StatusOK, loginResponse, "User Successfully LogedIn")
+	ah.responseWriter.Success(w, http.StatusOK, loginResponse, "User Successfully LogedIn")
 }
 
 func (ah *AuthHandler) LogOutHandler(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +82,7 @@ func (ah *AuthHandler) LogOutHandler(w http.ResponseWriter, r *http.Request) {
 		// If no cookie exists, consider user already logged out
 		slog.Debug("logout attempt with no refresh token cookie")
 		ah.clearRefreshTokenCookie(w)
-		utils.WriteSuccessResponse(w, http.StatusOK, nil, "User successfully logged out")
+		ah.responseWriter.Success(w, http.StatusOK, nil, "User successfully logged out")
 		return
 	}
 
@@ -103,7 +90,7 @@ func (ah *AuthHandler) LogOutHandler(w http.ResponseWriter, r *http.Request) {
 	if refreshToken == "" {
 		slog.Debug("logout attempt with empty refresh token")
 		ah.clearRefreshTokenCookie(w)
-		utils.WriteSuccessResponse(w, http.StatusOK, nil, "User successfully logged out")
+		ah.responseWriter.Success(w, http.StatusOK, nil, "User successfully logged out")
 		return
 	}
 
@@ -112,14 +99,14 @@ func (ah *AuthHandler) LogOutHandler(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to revoke refresh token", "error", err)
 		// Still clear the cookie even if database operation fails
 		ah.clearRefreshTokenCookie(w)
-		utils.WriteErrorResponse(w, http.StatusInternalServerError, "Logout partially failed", "")
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
 	// Clear the cookie
 	ah.clearRefreshTokenCookie(w)
 	slog.Info("Successfully log out")
-	utils.WriteSuccessResponse(w, http.StatusOK, nil, "User successfully logged out")
+	ah.responseWriter.Success(w, http.StatusOK, nil, "User successfully logged out")
 }
 
 func (ah *AuthHandler) RefreshTokenHandler(w http.ResponseWriter, r *http.Request) {
@@ -127,14 +114,14 @@ func (ah *AuthHandler) RefreshTokenHandler(w http.ResponseWriter, r *http.Reques
 	cookie, err := r.Cookie("refresh_token")
 	if err != nil {
 		slog.Debug("refresh token attempt with no cookie")
-		utils.WriteErrorResponse(w, http.StatusUnauthorized, "No valid refresh token provided", "")
+		ah.responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "No valid refresh token provided")
 		return
 	}
 
 	refreshToken := cookie.Value
 	if refreshToken == "" {
 		slog.Debug("refresh token attempt with empty cookie value")
-		utils.WriteErrorResponse(w, http.StatusUnauthorized, "No valid refresh token provided", "")
+		ah.responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "No valid refresh token provided")
 		return
 	}
 
@@ -143,7 +130,7 @@ func (ah *AuthHandler) RefreshTokenHandler(w http.ResponseWriter, r *http.Reques
 		slog.Error("token refresh failed", "error", err)
 		// Clear potentially invalid cookie
 		ah.clearRefreshTokenCookie(w)
-		utils.WriteErrorResponse(w, http.StatusUnauthorized, "Failed to refresh token", err.Error())
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
@@ -155,7 +142,7 @@ func (ah *AuthHandler) RefreshTokenHandler(w http.ResponseWriter, r *http.Reques
 		AccessToken: tokenResponse.AccessToken,
 	}
 
-	utils.WriteSuccessResponse(w, http.StatusOK, response, "Token refreshed successfully")
+	ah.responseWriter.Success(w, http.StatusOK, response, "Token refreshed successfully")
 }
 
 // LogoutAllDevicesHandler logs out user from all devices
@@ -164,19 +151,19 @@ func (ah *AuthHandler) LogoutAllDevicesHandler(w http.ResponseWriter, r *http.Re
 	// Assuming you have a way to get the current user ID from context
 	userID, ok := r.Context().Value("user_id").(string)
 	if !ok {
-		utils.WriteErrorResponse(w, http.StatusUnauthorized, "Authentication required", "")
+		ah.responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
 		return
 	}
 
 	if err := ah.authService.LogoutAllDevices(r.Context(), userID); err != nil {
 		slog.Error("failed to logout from all devices", "error", err, "user_id", userID)
-		utils.WriteErrorResponse(w, http.StatusInternalServerError, "Failed to logout from all devices", err.Error())
+		ah.responseWriter.HandleError(w, err)
 		return
 	}
 
 	// Clear current device's cookie as well
 	ah.clearRefreshTokenCookie(w)
-	utils.WriteSuccessResponse(w, http.StatusOK, nil, "Successfully logged out from all devices")
+	ah.responseWriter.Success(w, http.StatusOK, nil, "Successfully logged out from all devices")
 }
 
 // Helper method for setting refresh token cookie

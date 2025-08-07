@@ -1,12 +1,13 @@
-version: '3.8'
-
 services:
   app:
     build: .
     ports:
       - "8080:8080"
+      - "443:8080"  # Adding HTTPS port
     depends_on:
       - redis
+    environment:
+      - HTTP_SERVER_ADDRESS=0.0.0.0:8080  # Override the localhost binding
     volumes:
       - ./config:/app/config
       - ./cert.pem:/app/cert.pem

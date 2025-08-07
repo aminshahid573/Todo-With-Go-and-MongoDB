@@ -43,4 +43,8 @@ type TodoRepository interface {
 	Create(ctx context.Context, todo *models.TodoModel) error
 	GetTodos(ctx context.Context, filters types.TodoFilter) (*types.GetTodosAggregatedResult, error)
 	FindById(ctx context.Context, id string) (*models.TodoModel, error)
+	DeleteById(ctx context.Context, id string) error
+	UpdateByID(ctx context.Context, id string, updateData *types.CreateTodoRequest) error
+	MarkAsCompleted(ctx context.Context, id string) error
+	MarkAsInCompleted(ctx context.Context, id string) error
 }

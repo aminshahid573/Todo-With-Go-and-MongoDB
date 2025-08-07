@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aminshahid573/todo-with-mongo/errors"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -38,7 +39,13 @@ func (r *redisTokenRepository) StoreSessionInfo(ctx context.Context, userID, dev
 	pipe.Expire(ctx, key, expiration)
 
 	_, err := pipe.Exec(ctx)
-	return err
+	if err != nil {
+		return errors.InternalError("Failed to store session info in Redis", err).WithDetails(map[string]interface{}{
+			"key":   key,
+			"error": err,
+		})
+	}
+	return nil
 }
 
 func (r *redisTokenRepository) GetSessionJTI(ctx context.Context, userID, deviceID string) (string, error) {
@@ -47,19 +54,33 @@ func (r *redisTokenRepository) GetSessionJTI(ctx context.Context, userID, device
 	if err == redis.Nil {
 		return "", nil // Not found
 	}
-	return jti, err
+	if err != nil {
+		return "", errors.InternalError("Failed to get session JTI from Redis", err).WithDetails(map[string]interface{}{
+			"key":   key,
+			"field": "jti",
+		})
+	}
+	return jti, nil
 }
 
 func (r *redisTokenRepository) DeleteSession(ctx context.Context, userID, deviceID string) error {
 	key := r.buildKey(userID, deviceID)
-	return r.client.Del(ctx, key).Err()
+	err := r.client.Del(ctx, key).Err()
+	if err != nil {
+		return errors.InternalError("Failed to delete session", err).WithDetails(map[string]interface{}{
+			"key": key,
+		})
+	}
+	return nil
 }
 
 func (r *redisTokenRepository) FindAllSessionsByUserID(ctx context.Context, userID string) ([]map[string]string, error) {
 	pattern := fmt.Sprintf("session:%s:*", userID)
 	keys, err := r.client.Keys(ctx, pattern).Result()
 	if err != nil {
-		return nil, err
+		return nil, errors.InternalError("Failed to fetch session keys", err).WithDetails(map[string]interface{}{
+			"pattern": pattern,
+		})
 	}
 
 	if len(keys) == 0 {
@@ -74,7 +95,9 @@ func (r *redisTokenRepository) FindAllSessionsByUserID(ctx context.Context, user
 	}
 
 	if _, err := pipe.Exec(ctx); err != nil && err != redis.Nil {
-		return nil, err
+		return nil, errors.InternalError("Failed to fetch session data from Redis", err).WithDetails(map[string]interface{}{
+			"keys": keys,
+		})
 	}
 
 	var sessions []map[string]string
@@ -101,10 +124,18 @@ func (r *redisTokenRepository) DeleteAllSessionsForUser(ctx context.Context, use
 	pattern := fmt.Sprintf("session:%s:*", userID)
 	keys, err := r.client.Keys(ctx, pattern).Result()
 	if err != nil {
-		return err
+		return errors.InternalError("Failed to list session keys for user", err).WithDetails(map[string]interface{}{
+			"pattern": pattern,
+		})
 	}
 	if len(keys) == 0 {
 		return nil
 	}
-	return r.client.Del(ctx, keys...).Err()
+	err = r.client.Del(ctx, keys...).Err()
+	if err != nil {
+		return errors.InternalError("Failed to delete sessions for user", err).WithDetails(map[string]interface{}{
+			"keys": keys,
+		})
+	}
+	return nil
 }

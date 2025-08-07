@@ -51,11 +51,11 @@ type ChangePasswordRequest struct {
 
 // todo handler req/res
 type CreateTodoRequest struct {
-	Title    string    `json:"title" validate:"required,min=3,max=200"`
-	Content  string    `json:"content,omitempty" validate:"max=1000"`
-	Priority string    `json:"priority,omitempty" validate:"omitempty,oneof=low medium high"`
-	DueDate  time.Time `json:"due_date,omitempty"`
-	Tags     []string  `json:"tags,omitempty" validate:"dive,required"`
+	Title    string     `json:"title" validate:"required,min=3,max=200"`
+	Content  string     `json:"content,omitempty" validate:"max=1000"`
+	Priority string     `json:"priority,omitempty" validate:"omitempty,oneof=low medium high"`
+	DueDate  *time.Time `json:"due_date,omitempty"`
+	Tags     []string   `json:"tags,omitempty" validate:"dive,required"`
 }
 
 type TodoFilter struct {

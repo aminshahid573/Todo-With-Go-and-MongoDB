@@ -100,6 +100,54 @@ func (th *TodoHandler) GetTodoByIDHandler(w http.ResponseWriter, r *http.Request
 	utils.WriteSuccessResponse(w, http.StatusOK, todo, "successfully fetched todo")
 }
 
+func (th *TodoHandler) DeleteTodoByIDHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	err := th.todoService.DeleteTodoByID(r.Context(), id)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "failed to delete todo", err.Error())
+		return
+	}
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "successfully deleted todo")
+}
+
+func (th *TodoHandler) UpdateTodoByIDHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req types.CreateTodoRequest
+	err := json.NewDecoder(r.Body).Decode(&req)
+
+	if err != nil {
+		slog.Error("Invalid json", "error", err.Error())
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "invalid json", err.Error())
+		return
+	}
+
+	err = th.todoService.UpdateTodoByID(r.Context(), id, &req)
+}
+
+func (th *TodoHandler) MarkTodoAsCompletedHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	err := th.todoService.MarkTodoAsCompleted(r.Context(), id)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "failed to mark todo as completed", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "successfully marked todo as completed")
+}
+
+func (th *TodoHandler) MarkTodoAsInCompletedHandler(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	err := th.todoService.MarkTodoAsInCompleted(r.Context(), id)
+	if err != nil {
+		utils.WriteErrorResponse(w, http.StatusInternalServerError, "failed to mark todo as incompleted", err.Error())
+		return
+	}
+
+	utils.WriteSuccessResponse(w, http.StatusOK, nil, "successfully marked todo as incompleted")
+}
+
 // helper functions
 func (th *TodoHandler) parseIntOrDefault(valueStr string, fallback int) int {
 	if valueStr == "" {

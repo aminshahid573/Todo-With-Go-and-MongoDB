@@ -40,7 +40,7 @@ func (ts *TodoService) CreateTodo(ctx context.Context, req *types.CreateTodoRequ
 		Title:     req.Title,
 		Content:   req.Content,
 		Priority:  req.Priority,
-		DueDate:   &req.DueDate,
+		DueDate:   req.DueDate,
 		Tags:      req.Tags,
 		Completed: false,
 	}
@@ -104,4 +104,39 @@ func (ts *TodoService) GetTodoByID(ctx context.Context, id string) (*models.Todo
 		return nil, fmt.Errorf("failed to get todo by ID: %w", err)
 	}
 	return todo, nil
+}
+
+func (ts *TodoService) DeleteTodoByID(ctx context.Context, id string) error {
+	err := ts.todoRepo.DeleteById(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete todo by ID: %w", err)
+	}
+
+	return nil
+}
+
+func (ts *TodoService) UpdateTodoByID(ctx context.Context, id string, req *types.CreateTodoRequest) error {
+
+	err := ts.todoRepo.UpdateByID(ctx, id, req)
+	if err != nil {
+		return fmt.Errorf("failed to update todo by ID: %w", err)
+	}
+
+	return nil
+}
+
+func (ts *TodoService) MarkTodoAsCompleted(ctx context.Context, id string) error {
+	err := ts.todoRepo.MarkAsCompleted(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to mark todo as completed: %w", err)
+	}
+	return nil
+}
+
+func (ts *TodoService) MarkTodoAsInCompleted(ctx context.Context, id string) error {
+	err := ts.todoRepo.MarkAsInCompleted(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to mark todo as incompleted: %w", err)
+	}
+	return nil
 }

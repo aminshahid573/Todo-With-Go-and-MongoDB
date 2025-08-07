@@ -179,3 +179,83 @@ func (tr *todoRepository) FindById(ctx context.Context, id string) (*models.Todo
 
 	return &todo, nil
 }
+
+func (tr *todoRepository) DeleteById(ctx context.Context, id string) error {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid todo ID: %w", err)
+	}
+
+	result, err := tr.collection.DeleteOne(ctx, bson.D{{Key: "_id", Value: oid}})
+	if err != nil {
+		return fmt.Errorf("failed to delete todo: %w", err)
+	}
+
+	if result.DeletedCount == 0 {
+		return fmt.Errorf("todo not found with ID: %s", id)
+	}
+
+	return nil
+}
+
+func (tr *todoRepository) UpdateByID(ctx context.Context, id string, updateData *types.CreateTodoRequest) error {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid todo ID: %w", err)
+	}
+
+	//update todo also through error if todo doesnt exists
+	updateDataMap := bson.M{}
+	if updateData.Title != "" {
+		updateDataMap["title"] = updateData.Title
+	}
+	if updateData.Content != "" {
+		updateDataMap["content"] = updateData.Content
+	}
+	if updateData.DueDate != nil {
+		updateDataMap["due_date"] = updateData.DueDate
+	}
+	if len(updateData.Tags) > 0 {
+		updateDataMap["tags"] = updateData.Tags
+	}
+
+	err = tr.collection.FindOneAndUpdate(ctx, bson.M{"_id": oid}, bson.M{"$set": updateDataMap}).Err()
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return fmt.Errorf("todo not found with ID: %s", id)
+		}
+		return fmt.Errorf("failed to update todo: %w", err)
+	}
+
+	return nil
+}
+
+func (tr *todoRepository) MarkAsCompleted(ctx context.Context, id string) error {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid todo ID: %w", err)
+	}
+
+	// Mark the todo as completed
+	_, err = tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": true}})
+	if err != nil {
+		return fmt.Errorf("failed to mark todo as completed: %w", err)
+	}
+
+	return nil
+}
+
+func (tr *todoRepository) MarkAsInCompleted(ctx context.Context, id string) error {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid todo ID: %w", err)
+	}
+
+	// Mark the todo as incompleted
+	_, err = tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": false}})
+	if err != nil {
+		return fmt.Errorf("failed to mark todo as incompleted: %w", err)
+	}
+
+	return nil
+}

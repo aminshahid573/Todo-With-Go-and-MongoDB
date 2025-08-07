@@ -2,11 +2,11 @@ package repositories
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	stderrors "errors"
 	"log/slog"
 	"time"
 
+	"github.com/aminshahid573/todo-with-mongo/errors"
 	"github.com/aminshahid573/todo-with-mongo/internal/database"
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -23,14 +23,20 @@ func NewAuthRepository(db *database.MongoDB) AuthRepository {
 	}
 }
 
-var ErrUserNotFound = errors.New("user not found")
-
 func (ar *authRepository) Create(ctx context.Context, user *models.UserModel) error {
 	user.PreSave()
 
 	result, err := ar.collection.InsertOne(ctx, user)
 	if err != nil {
-		return fmt.Errorf("failed to create user: %w", err)
+		var writeException mongo.WriteException
+		if stderrors.As(err, &writeException) {
+			for _, we := range writeException.WriteErrors {
+				if we.Code == 11000 {
+					return errors.Conflict("User with this email already exists", err)
+				}
+			}
+		}
+		return errors.InternalError("Failed to create user", err)
 	}
 
 	if oid, ok := result.InsertedID.(bson.ObjectID); ok {
@@ -51,9 +57,9 @@ func (ar *authRepository) FindByEmail(ctx context.Context, email string) (*model
 
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
-			return nil, ErrUserNotFound
+			return nil, errors.NotFound("User with this email does not exist", err)
 		}
-		return nil, fmt.Errorf("failed to get user by email: %w", err)
+		return nil, errors.InternalError("Failed to find user by email", err)
 	}
 
 	return &user, nil
@@ -63,7 +69,7 @@ func (ar *authRepository) FindByID(ctx context.Context, userId string) (*models.
 
 	oid, err := bson.ObjectIDFromHex(userId)
 	if err != nil {
-		return nil, fmt.Errorf("inavlid userid : %w", err)
+		return nil, errors.BadRequest("Invalid user ID", err)
 	}
 
 	var user models.UserModel
@@ -71,9 +77,9 @@ func (ar *authRepository) FindByID(ctx context.Context, userId string) (*models.
 
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
-			return nil, fmt.Errorf("user not found %w", err)
+			return nil, errors.NotFound("user not found", err)
 		}
-		return nil, err
+		return nil, errors.InternalError("Failed to fetch user", err)
 	}
 
 	return &user, nil
@@ -94,7 +100,7 @@ func (ar *authRepository) UpdateLastLogin(ctx context.Context, id bson.ObjectID)
 
 	_, err := ar.collection.UpdateOne(ctx, filter, update)
 	if err != nil {
-		return fmt.Errorf("failed to update last login: %w", err)
+		return errors.InternalError("failed to update last login", err)
 	}
 
 	return nil
