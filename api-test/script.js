@@ -141,6 +141,57 @@ document.addEventListener("DOMContentLoaded", () => {
           path: "/api/users/sessions",
           requiresAuth: true,
         },
+        {
+          id: Date.now() + 13,
+          category: "Todos",
+          method: "GET",
+          path: "/api/todos",
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 14,
+          category: "Todos",
+          method: "GET",
+          path: "/api/todos/{id}",
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 15,
+          category: "Todos",
+          method: "POST",
+          path: "/api/todos",
+          body: '{\n  "title": "Sample Todo",\n  "content": "Todo description here",\n  "priority": "medium",\n  "due_date": "2025-12-31T23:59:59Z",\n  "tags": ["work", "important"]\n}',
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 16,
+          category: "Todos",
+          method: "PUT",
+          path: "/api/todos/{id}",
+          body: '{\n  "title": "Updated Todo",\n  "content": "Updated description",\n  "priority": "high",\n  "due_date": "2025-12-31T23:59:59Z",\n  "tags": ["work", "urgent"]\n}',
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 17,
+          category: "Todos",
+          method: "DELETE",
+          path: "/api/todos/{id}",
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 18,
+          category: "Todos",
+          method: "PATCH",
+          path: "/api/todos/{id}/complete",
+          requiresAuth: true,
+        },
+        {
+          id: Date.now() + 19,
+          category: "Todos",
+          method: "PATCH",
+          path: "/api/todos/{id}/incomplete",
+          requiresAuth: true,
+        },
       ];
       state.routes = defaultRoutes;
       saveRoutes();
