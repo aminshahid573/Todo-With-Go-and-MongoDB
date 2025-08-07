@@ -104,8 +104,8 @@ func main() {
 
 	//-------handlers begins----------
 	authHandler := handlers.NewAuthHandler(authService, responseWriter)
-	userHandler := handlers.NewUserHandler(userService)
-	todoHandler := handlers.NewTodoHandler(todoService)
+	userHandler := handlers.NewUserHandler(userService, responseWriter)
+	todoHandler := handlers.NewTodoHandler(todoService, responseWriter)
 
 	//---------handlers end-----------
 

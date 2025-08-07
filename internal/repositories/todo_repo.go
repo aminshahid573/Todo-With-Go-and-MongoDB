@@ -2,9 +2,9 @@ package repositories
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
+	"github.com/aminshahid573/todo-with-mongo/errors"
 	"github.com/aminshahid573/todo-with-mongo/internal/database"
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
 	"github.com/aminshahid573/todo-with-mongo/internal/types"
@@ -26,14 +26,17 @@ func (tr *todoRepository) Create(ctx context.Context, todo *models.TodoModel) er
 	todo.PreSave()
 	result, err := tr.collection.InsertOne(ctx, todo)
 	if err != nil {
-		return err
+		return errors.InternalError("failed to create todo", err)
 	}
 
-	if oid, ok := result.InsertedID.(bson.ObjectID); ok {
-		todo.ID = oid
-	} else {
-		slog.Error("Failed to Assert type")
+	oid, ok := result.InsertedID.(bson.ObjectID)
+	if !ok {
+		slog.Error("Failed to assert InsertedID as ObjectID", "inserted_id", result.InsertedID)
+		// Optionally return an internal error here or handle silently
+		return errors.InternalError("failed to assert InsertedID as ObjectID", nil)
 	}
+	todo.ID = oid
+
 	slog.Info("todo created successfully",
 		"inserted_id", result.InsertedID,
 		"todo_id", todo.ID.Hex())
@@ -42,17 +45,12 @@ func (tr *todoRepository) Create(ctx context.Context, todo *models.TodoModel) er
 
 func (tr *todoRepository) GetTodos(ctx context.Context, filters types.TodoFilter) (*types.GetTodosAggregatedResult, error) {
 
-	oid, err := bson.ObjectIDFromHex(filters.UserId)
-	if err != nil {
-		return nil, fmt.Errorf("invalid user ID: %w", err)
-	}
-
 	var pipeline mongo.Pipeline
 
 	matchStage := bson.D{
 		{
 			Key: "$match", Value: bson.D{
-				{Key: "user_id", Value: oid},
+				{Key: "user_id", Value: filters.UserId},
 			},
 		},
 	}
@@ -141,14 +139,14 @@ func (tr *todoRepository) GetTodos(ctx context.Context, filters types.TodoFilter
 	cursor, err := tr.collection.Aggregate(ctx, pipeline)
 
 	if err != nil {
-		return nil, fmt.Errorf("aggregation failed: %w", err)
+		return nil, errors.InternalError("aggregation failed", err)
 	}
 	defer cursor.Close(ctx)
 
 	var raw types.FacetRawResult
 	if cursor.Next(ctx) {
 		if err := cursor.Decode(&raw); err != nil {
-			return nil, err
+			return nil, errors.InternalError("failed to decode aggregation result", err)
 		}
 	}
 
@@ -166,15 +164,17 @@ func (tr *todoRepository) GetTodos(ctx context.Context, filters types.TodoFilter
 func (tr *todoRepository) FindById(ctx context.Context, id string) (*models.TodoModel, error) {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return nil, fmt.Errorf("invalid todo ID: %w", err)
+		return nil, errors.BadRequest("Invalid Todo ID", err)
 	}
 
 	var todo models.TodoModel
 	if err := tr.collection.FindOne(ctx, bson.M{"_id": oid}).Decode(&todo); err != nil {
 		if err == mongo.ErrNoDocuments {
-			return nil, fmt.Errorf("todo not found with ID: %s", id)
+			return nil, errors.NotFound("Todo not found", err).WithDetails(map[string]interface{}{
+				"id": id,
+			})
 		}
-		return nil, fmt.Errorf("failed to find todo: %w", err)
+		return nil, errors.InternalError("failed to find todo", err)
 	}
 
 	return &todo, nil
@@ -183,16 +183,22 @@ func (tr *todoRepository) FindById(ctx context.Context, id string) (*models.Todo
 func (tr *todoRepository) DeleteById(ctx context.Context, id string) error {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return fmt.Errorf("invalid todo ID: %w", err)
+		return errors.BadRequest("invalid todo ID", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	result, err := tr.collection.DeleteOne(ctx, bson.D{{Key: "_id", Value: oid}})
 	if err != nil {
-		return fmt.Errorf("failed to delete todo: %w", err)
+		return errors.InternalError("failed to delete todo", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	if result.DeletedCount == 0 {
-		return fmt.Errorf("todo not found with ID: %s", id)
+		return errors.NotFound("todo not found", nil).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	return nil
@@ -201,10 +207,11 @@ func (tr *todoRepository) DeleteById(ctx context.Context, id string) error {
 func (tr *todoRepository) UpdateByID(ctx context.Context, id string, updateData *types.CreateTodoRequest) error {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return fmt.Errorf("invalid todo ID: %w", err)
+		return errors.BadRequest("invalid todo ID", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
-	//update todo also through error if todo doesnt exists
 	updateDataMap := bson.M{}
 	if updateData.Title != "" {
 		updateDataMap["title"] = updateData.Title
@@ -222,9 +229,13 @@ func (tr *todoRepository) UpdateByID(ctx context.Context, id string, updateData 
 	err = tr.collection.FindOneAndUpdate(ctx, bson.M{"_id": oid}, bson.M{"$set": updateDataMap}).Err()
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
-			return fmt.Errorf("todo not found with ID: %s", id)
+			return errors.NotFound("todo not found", nil).WithDetails(map[string]interface{}{
+				"id": id,
+			})
 		}
-		return fmt.Errorf("failed to update todo: %w", err)
+		return errors.InternalError("failed to update todo", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	return nil
@@ -233,13 +244,22 @@ func (tr *todoRepository) UpdateByID(ctx context.Context, id string, updateData 
 func (tr *todoRepository) MarkAsCompleted(ctx context.Context, id string) error {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return fmt.Errorf("invalid todo ID: %w", err)
+		return errors.BadRequest("invalid todo ID", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
-	// Mark the todo as completed
-	_, err = tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": true}})
+	result, err := tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": true}})
 	if err != nil {
-		return fmt.Errorf("failed to mark todo as completed: %w", err)
+		return errors.InternalError("failed to mark todo as completed", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
+	}
+
+	if result.MatchedCount == 0 {
+		return errors.NotFound("todo not found", nil).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	return nil
@@ -248,13 +268,22 @@ func (tr *todoRepository) MarkAsCompleted(ctx context.Context, id string) error 
 func (tr *todoRepository) MarkAsInCompleted(ctx context.Context, id string) error {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return fmt.Errorf("invalid todo ID: %w", err)
+		return errors.BadRequest("invalid todo ID", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
-	// Mark the todo as incompleted
-	_, err = tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": false}})
+	result, err := tr.collection.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{"completed": false}})
 	if err != nil {
-		return fmt.Errorf("failed to mark todo as incompleted: %w", err)
+		return errors.InternalError("failed to mark todo as incompleted", err).WithDetails(map[string]interface{}{
+			"id": id,
+		})
+	}
+
+	if result.MatchedCount == 0 {
+		return errors.NotFound("todo not found", nil).WithDetails(map[string]interface{}{
+			"id": id,
+		})
 	}
 
 	return nil

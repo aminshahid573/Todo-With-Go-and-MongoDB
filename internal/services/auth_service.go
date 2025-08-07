@@ -59,7 +59,7 @@ func (as *AuthService) Register(ctx context.Context, req types.RegisterRequest) 
 	hashedPass, err := utils.HashPassword(req.Password)
 	if err != nil {
 		slog.Error("failed to hash password", "error", err)
-		return nil, errors.InternalError("Failed to hash password", err)
+		return nil, err
 	}
 
 	user := &models.UserModel{
@@ -104,7 +104,7 @@ func (as *AuthService) Login(ctx context.Context, req types.LoginRequest) (*type
 	err = utils.CheckHashedPassword(existingUser.Password, req.Password)
 	if err != nil {
 		slog.Error("Invalid credentials")
-		return nil, errors.Unauthorized("invalid credentials", err)
+		return nil, err
 	}
 
 	if err := as.authRepo.UpdateLastLogin(ctx, existingUser.ID); err != nil {

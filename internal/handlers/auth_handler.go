@@ -37,6 +37,7 @@ func (ah *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 	validate := validator.New()
 	if err = validate.Struct(req); err != nil {
 		ah.responseWriter.HandleError(w, err)
+		return
 	}
 
 	userResponse, err := ah.authService.Register(r.Context(), req)

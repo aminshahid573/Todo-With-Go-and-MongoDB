@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/aminshahid573/todo-with-mongo/internal/database/models"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 type RegisterRequest struct {
@@ -59,7 +60,7 @@ type CreateTodoRequest struct {
 }
 
 type TodoFilter struct {
-	UserId    string `json:"-"`
+	UserId    bson.ObjectID `json:"-"`
 	Completed *bool
 	Priority  string
 	Tag       string
