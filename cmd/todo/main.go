@@ -110,7 +110,7 @@ func main() {
 	//---------handlers end-----------
 
 	//router
-	appRouter := router.New(authHandler, userHandler, todoHandler, cfg.JWTSecret, cfg.Env)
+	appRouter := router.New(authHandler, userHandler, todoHandler, cfg.JWTSecret, cfg.Env, responseWriter)
 	handler := middlewares.EnableCORS(appRouter.SetupRoutes())
 
 	server := &http.Server{

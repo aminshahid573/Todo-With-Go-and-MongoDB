@@ -32,7 +32,7 @@ func (ah *AuthHandler) RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		ah.responseWriter.Error(w, http.StatusBadRequest, "INVALID_JSON", "Invalid request format")
 		return
 	}
-	slog.Info("Received Register request", "from=", r.RemoteAddr)
+	slog.Info("Received Register request", "from", r.RemoteAddr)
 
 	validate := validator.New()
 	if err = validate.Struct(req); err != nil {

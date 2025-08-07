@@ -38,10 +38,11 @@ func (rw *ResponseWriter) writeJson(w http.ResponseWriter, statusCode int, respo
 
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		rw.logger.Error("Error encoding JSON response", "error", err, "status_code", statusCode)
+		http.Error(w, `{"success": false,"error":"ENCODING_ERROR","message":"Failed to encode response"}`, http.StatusInternalServerError)
+		return
+
 	}
 
-	//fallback
-	http.Error(w, `{"success": false,"error":"ENCODING_ERROR","message":"Failed to encode response"}`, http.StatusInternalServerError)
 }
 
 func (rw *ResponseWriter) Success(w http.ResponseWriter, statusCode int, data interface{}, message string) {

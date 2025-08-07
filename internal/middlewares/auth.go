@@ -17,24 +17,24 @@ const (
 	UserIDKey = contextKey("user_id")
 )
 
-func Auth(jwtSecret string) func(http.Handler) http.Handler {
+func Auth(jwtSecret string, responseWriter *utils.ResponseWriter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				utils.WriteErrorResponse(w, http.StatusUnauthorized, "Missing authorization header", "")
+				responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Missing authorization header")
 				return
 			}
 
 			tokenParts := strings.Split(authHeader, " ")
 			if len(tokenParts) != 2 || tokenParts[0] != "Bearer" {
-				utils.WriteErrorResponse(w, http.StatusUnauthorized, "Invalid authorization header format", "")
+				responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid authorization header format")
 				return
 			}
 			token := tokenParts[1]
 			claims, err := utils.ValidateToken(token, jwtSecret)
 			if err != nil {
-				utils.WriteErrorResponse(w, http.StatusUnauthorized, "Invalid or expired token", err.Error())
+				responseWriter.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid or expired token")
 				return
 			}
 

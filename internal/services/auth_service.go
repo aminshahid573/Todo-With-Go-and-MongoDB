@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -53,7 +54,10 @@ func (as *AuthService) Register(ctx context.Context, req types.RegisterRequest) 
 	}
 
 	if err != nil {
-		return nil, err
+		var appErr *errors.AppError
+		if !stderrors.As(err, &appErr) || appErr.Code != errors.CodeNotFound {
+			return nil, err
+		}
 	}
 
 	hashedPass, err := utils.HashPassword(req.Password)
